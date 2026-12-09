@@ -1,86 +1,197 @@
 # PreFlight AI
 
-**PreFlight AI** audits any public GitHub repository in under 30 seconds across six engineering dimensions (**Code Quality**, **Security**, **Efficiency**, **Testing**, **Accessibility**, and **Docs & Submission Readiness**), combining deterministic static analysis with structured **Gemini API** code review.
+**Audit any public GitHub repository before you submit it.**
 
-## Problem
+PreFlight AI scores a repository across six engineering dimensions in a single pass — combining 44 deterministic static-analysis rules with a structured Gemini code review — then hands back evidence-backed findings and copy-ready fix prompts. Built for hackathon teams who find out about leaked keys, missing tests, and failed submission checks *after* the deadline.
 
-Developers and hackathon participants often submit repositories with avoidable issues: leaked API keys, missing tests, missing accessibility attributes, bloated assets, or multiple branches that fail automated submission checks. PreFlight AI catches those issues before submission and gives actionable, agent-ready fix prompts.
+[![CI](https://github.com/arifdevansari09/Promt_Wars_Rungta_2026/actions/workflows/ci.yml/badge.svg)](https://github.com/arifdevansari09/Promt_Wars_Rungta_2026/actions/workflows/ci.yml)
+![Next.js](https://img.shields.io/badge/Next.js-14-black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
+![Tests](https://img.shields.io/badge/tests-53%20passing-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
+
+| | |
+|---|---|
+| **Dimensions scored** | 6 — Security, Code Quality, Testing, Efficiency, Accessibility, Docs & Readiness |
+| **Deterministic rules** | 44 across 7 analyzers |
+| **Output** | 0–100 score, letter grade, findings with file/line evidence, fix prompts, test suggestions |
+| **Runtime** | Next.js on Node.js, SSE-streamed progress, 60s function budget |
+| **Quality gates** | 53 tests, strict TypeScript, ESLint, axe accessibility checks, CI on every push |
+
+---
+
+## The Problem
+
+Hackathon submissions fail for boring, predictable reasons:
+
+- An API key committed in `.env.example` or a stray config file
+- No tests, or tests that never run in CI
+- Accessibility attributes missing on interactive UI
+- Multiple branches, oversized assets, or a broken README at submission time
+- A reviewer (human or automated) opening the repo and finding nothing to verify quality against
+
+Teams discover these issues minutes before the deadline, when there is no time left to fix them.
+
+## The Solution
+
+Point PreFlight AI at a repository URL. In one streamed request it:
+
+1. **Ingests** metadata, branches, the file tree, and up to 30 prioritized source files
+2. **Runs 44 deterministic rules** — no LLM, no randomness, fully reproducible
+3. **Asks Gemini for a structured review** of the same files, with prompt-injection delimiters and a file-existence check so it cannot cite files that do not exist
+4. **Blends both signals** into six dimension scores with an explicit weighting model
+5. **Returns actionable findings** — every issue carries file, line, severity, explanation, fix hint, and a one-click copyable prompt for an AI agent
+
+The result is a scorecard you can act on, not a vague "looks good" review.
+
+---
+
+## How It Works
+
+```
+Browser (Next.js App Router, React 18)
+   │  POST /api/analyze  { repoUrl }        SSE: progress events + final report
+   ▼
+Next.js Route Handler (Node.js runtime)
+   ├─ 1. Validate URL (zod, https://github.com only) → per-IP rate limit → SHA cache lookup
+   ├─ 2. Ingest GitHub metadata, branches, tree, prioritized raw files (≤30 files / 300 KB)
+   ├─ 3. Run 7 pure static analyzers (44 rules, zero side effects)
+   ├─ 4. Run Gemini structured review (gemini-2.5-flash, flash-lite fallback on 429/503)
+   ├─ 5. Blend scores (60% static + 40% AI) and generate fix prompts
+   └─ 6. Stream the report to the client
+```
+
+Progress is streamed with Server-Sent Events, so the UI shows each phase live instead of a spinner. Identical `owner/repo@sha` requests are served from an in-memory cache for 15 minutes, and each IP is limited to 6 analyses per 10 minutes.
+
+## What It Checks
+
+| Dimension | Weight | Examples of what is analyzed |
+|---|---|---|
+| Security | 25% | Hardcoded credentials, dangerous APIs (`eval`, `innerHTML`, `exec`), secret masking in output |
+| Code Quality | 20% | Structure, dead files, debug leftovers, oversized sources |
+| Testing | 20% | Test presence and coverage signals, test-to-source ratio |
+| Efficiency | 15% | Bloated dependencies, large assets, inefficient patterns |
+| Accessibility | 10% | Missing alt text, labels, ARIA attributes, contrast-sensitive markup (N/A for non-UI repos) |
+| Docs & Readiness | 10% | README, LICENSE, branch hygiene, repo size, public visibility, URL format |
+
+Accessibility is skipped automatically when a repository has no UI files, and the remaining weights renormalize so scores stay comparable.
 
 ## Features
 
-- **Six-Dimension Quality Scorecard**: Weighted 0–100 score and letter grade (`A`–`F`), with automatic N/A renormalization when a repo has no UI files.
-- **Deterministic Static Analyzers**: 30+ rules across `secrets`, `dangerousApis`, `structure`, `efficiency`, `testing`, `a11y`, and `readiness` with automatic secret masking (`AKIA****`).
-- **Gemini AI Review**: Structured JSON output (`@google/genai`) with `gemini-2.5-flash` primary, `gemini-2.5-flash-lite` fallback on 429/503, prompt-injection delimiters, and anti-hallucination file verification.
-- **Actionable Fix Prompts**: Every finding includes file/line evidence, explanation, fix hint, and a one-click copyable AI agent prompt.
-- **AI Test Suggestions**: Generates starter unit tests for the weakest source files.
-- **Submission Readiness Checklist**: Verifies public visibility, single branch, size under 10 MB, `.git` URL format, README, and LICENSE.
-- **Monochrome Accessible UI**: Strictly black, grey, and white (dark default + light theme), keyboard-navigable tabs, focus-trapped drawer, `aria-live` progress updates, local history with score delta, and JSON/Markdown export.
+**Scorecard**
+- Six weighted dimension scores, an overall 0–100 score, and an A–F letter grade
+- Deterministic static score with penalties per severity (`critical` 25, `high` 15, `medium` 7, `low` 3, `info` 0), capped at 3 occurrences per rule
+- Blended score: `round(0.6 * static + 0.4 * ai)`, with graceful fallback to static-only when the AI review is unavailable
 
-## Architecture
+**Findings that are actually actionable**
+- Every finding has file, line, severity, explanation, and fix hint
+- One-click copyable "agent prompt" per finding, ready to paste into any coding assistant
+- Starter unit-test suggestions for the weakest source files
+- Evidence drawer with keyboard navigation and focus trapping
 
-```
-Browser (Next.js App Router, React)
-   │  POST /api/analyze { repoUrl }  (SSE progress + result stream)
-   ▼
-Next.js Route Handler (Node.js)
-   ├─ 1. Validate URL (zod, https://github.com only) + IP rate limit + SHA cache
-   ├─ 2. Ingest GitHub metadata, branches, tree, and prioritized raw files (max 30 / 300 KB)
-   ├─ 3. Run 7 pure static analyzers
-   ├─ 4. Run Gemini structured review (with fallback & file-existence check)
-   ├─ 5. Blend scores (60% static + 40% AI) & generate fix prompts
-   └─ 6. Stream Report JSON to client
-```
+**Submission readiness**
+- Explicit checklist: public visibility, single branch, repository size, `.git` URL format, README, LICENSE
+- JSON and Markdown export for submission forms
+- Local run history with score deltas across analyses
 
-## Setup
+**Engineering discipline**
+- Layered defense against prompt injection: delimited untrusted content, strict JSON schema validation (zod), and file-existence verification before any AI-sourced finding is displayed
+- Secrets are masked before they ever reach the client (`AKIA****`) — the tool that finds leaked keys does not become one
+- Rate limiting, request size caps (2 KB body), and input validation at the boundary
 
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Copy `.env.example` to `.env.local` and configure environment variables:
-   ```bash
-   cp .env.example .env.local
-   ```
-   - `GEMINI_API_KEY`: API key from Google AI Studio (required for AI review; static analysis still works if omitted).
-   - `GEMINI_MODEL`: Defaults to `gemini-2.5-flash`.
-   - `GITHUB_TOKEN`: Optional personal access token to raise GitHub REST API limits from 60 to 5,000 req/hr.
-3. Run locally:
-   ```bash
-   npm run dev
-   ```
-
-## Deployment
-
-Ships as a single Next.js app — the UI and the `POST /api/analyze` endpoint deploy together (Vercel turns the route into a Node.js serverless function).
-
-1. Import this repository at `vercel.com/new` (framework auto-detects as Next.js; keep the default root directory).
-2. Add the variables from `.env.example` under **Project → Settings → Environment Variables** for Production and Preview.
-3. Deploy, then verify by analyzing a public repository.
-
-The analyze route declares `runtime = 'nodejs'` and `maxDuration = 60`; the free Hobby tier supports that function budget.
-
-## Scripts
-
-- `npm run dev` — Start development server
-- `npm run build` — Production build
-- `npm run lint` — Run ESLint (`next/core-web-vitals`)
-- `npm run typecheck` — Run TypeScript strict typecheck (`tsc --noEmit`)
-- `npm test` — Run Vitest unit, integration, component, and `vitest-axe` accessibility tests
+**UI**
+- Monochrome design system — black, grey, and white with a dark default and a light theme
+- Collapsible sidebar with a mobile bottom bar, 3×2 dimension grid, score ring, underline tabs, and a right-side detail drawer
+- Keyboard navigable throughout, `aria-live` progress announcements, and axe-verified contrast
+- Severity is never communicated by color alone: every badge pairs an SVG shape and a text label
 
 ## Scoring Model
 
-- **Static Score**: Starts at 100 per dimension and deducts penalties per finding (`critical`: 25, `high`: 15, `medium`: 7, `low`: 3, `info`: 0), capped at 3 occurrences per rule ID.
-- **Blended Dimension Score**: `round(0.6 * staticScore + 0.4 * aiScore)` (falls back to `staticScore` when AI review is unavailable).
-- **Overall Score**: Weighted mean — Security (25%), Code Quality (20%), Testing (20%), Efficiency (15%), Accessibility (10%), Docs & Readiness (10%). If Accessibility is N/A, weights renormalize across active dimensions.
+1. **Static score per dimension** — starts at 100, deducts per finding, capped per rule
+2. **Blended dimension score** — `round(0.6 * static + 0.4 * ai)`; applies only when AI review succeeds
+3. **Overall score** — weighted mean: Security 25%, Code Quality 20%, Testing 20%, Efficiency 15%, Accessibility 10%, Docs & Readiness 10%
+4. **Letter grade** — A–F mapping on the overall score; N/A dimensions renormalize the weights
 
-## Limitations
+## Tech Stack
 
-- Public GitHub repositories only (private repositories require OAuth).
-- Static rules target JavaScript, TypeScript, Python, HTML, and CSS; other languages are skipped.
-- Analyzes up to 30 prioritized files (max 100 KB per file, 300 KB total).
+| Layer | Choice | Why |
+|---|---|---|
+| Framework | Next.js 14 (App Router) | UI and API in one deployable unit; route handlers give a real Node runtime |
+| Language | TypeScript 5 (strict) | Schemas and analyzer contracts are shared between server and client |
+| Validation | zod | Request validation and AI-output parsing from a single schema source |
+| AI | `@google/genai`, Gemini 2.5 Flash | Structured JSON output with a cheaper `flash-lite` fallback on 429/503 |
+| Styling | Tailwind CSS 3 | Design tokens for the monochrome system and dark/light theming |
+| Testing | Vitest, Testing Library, vitest-axe | Unit, integration, component, and automated accessibility coverage |
+| CI | GitHub Actions | Lint, typecheck, tests, and production build on every push and PR |
 
-## Decisions
+## Quality Gates
 
-- **Monochrome Design System**: Applied the exact Stitch project (`9826748127692723468`) black/grey/white palette (`#0A0A0A`, `#121212`, `#1A1A1A`, `#FAFAFA` dark; `#FFFFFF`, `#F7F7F7`, `#EFEFEF`, `#0A0A0A` light), collapsible 240px/64px sidebar + mobile bottom bar, 3x2 dimension grid + score ring, underline tabs, right-side detail drawer, and SVG geometric shape + text labels for all severity badges.
-- **No Database**: Uses an in-memory LRU cache (`owner/repo@sha`, 15-minute TTL) and sliding-window per-IP rate limiter on the server, plus `localStorage` for client history.
-- **Rollup WASM Override**: Aliased `rollup` to `@rollup/wasm-node` in `package.json` so Vitest runs cleanly in environments where native `.node` addons are restricted, while remaining compatible with Linux CI.
+Every push runs the same pipeline locally and in CI:
+
+```bash
+npm run lint        # ESLint (next/core-web-vitals)
+npm run typecheck   # tsc --noEmit, strict mode
+npm test            # 53 tests across 11 suites
+npm run build       # production build
+```
+
+Coverage spans URL parsing, GitHub ingestion, every analyzer, scoring math, cache and rate limiting, schema validation, the AI response path, and UI accessibility with axe.
+
+## Getting Started
+
+```bash
+git clone https://github.com/arifdevansari09/Promt_Wars_Rungta_2026.git
+cd Promt_Wars_Rungta_2026
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Configure `.env.local`:
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | For AI review | Google AI Studio key. Static analysis still works without it. |
+| `GEMINI_MODEL` | No | Defaults to `gemini-2.5-flash`. |
+| `GITHUB_TOKEN` | No | Fine-grained PAT with public repo read access; raises the GitHub API limit from 60 to 5,000 requests/hour. |
+
+Open `http://localhost:3000`, paste any public GitHub URL, and run an audit.
+
+## Deployment
+
+The app ships as one Next.js unit — the UI and the `POST /api/analyze` route deploy together.
+
+1. Import the repository at `vercel.com/new` (framework auto-detects as Next.js; keep the default root directory)
+2. Add the variables from `.env.example` under **Project → Settings → Environment Variables** for Production and Preview
+3. Deploy, then analyze a public repository to verify
+
+The analyze route declares `runtime = 'nodejs'` with `maxDuration = 60`, which fits the Vercel Hobby tier's function budget.
+
+## Design Decisions
+
+- **Deterministic before generative** — 44 static rules run first and always; the AI review adds judgment but can never fabricate a finding that fails file verification. Scores stay reproducible when the LLM is unavailable.
+- **No database** — an in-memory LRU cache (`owner/repo@sha`, 15-minute TTL), a sliding-window per-IP rate limiter, and `localStorage` for client-side history keep the deployment to a single service with zero infrastructure.
+- **Monochrome, shape-coded design** — a strict black/grey/white palette with a collapsible 240px/64px sidebar and a mobile bottom bar. Severity uses geometric SVG shapes plus text labels, so meaning survives grayscale printing and color-vision deficiencies.
+- **Rollup WASM override** — `rollup` is aliased to `@rollup/wasm-node` so Vitest runs in environments that block native `.node` addons while remaining compatible with Linux CI.
+
+## Limitations & Roadmap
+
+**Today**
+- Public GitHub repositories only (private repositories need OAuth)
+- Static rules cover JavaScript, TypeScript, Python, HTML, and CSS; other languages are skipped
+- Analysis is capped at 30 prioritized files (100 KB each, 300 KB total)
+- Rate limiting and caching are per-instance in-memory state, so limits are approximate on serverless
+
+**Next**
+- GitHub OAuth for private repositories and PR-level checks
+- Redis-backed cache and rate limiting for accurate cross-instance limits
+- Framework-aware rules for React, Vue, and Rust
+- Scheduled audits with score trend tracking
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+---
+
+Built for **PromptWars @ Rungta 2026**.
