@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SunMoonIcon } from './Icons';
 
-export function ThemeToggle() {
+export function ThemeToggle({ collapsed = false }: { collapsed?: boolean }) {
   const [isDark, setIsDark] = useState(true);
 
   useEffect(() => {
@@ -25,9 +26,10 @@ export function ThemeToggle() {
       type="button"
       onClick={toggle}
       aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
-      className="min-h-[44px] px-3 py-2 rounded-lg border border-border bg-surface text-fg text-sm font-medium hover:border-border-strong transition-colors"
+      className="w-full min-h-[40px] flex items-center gap-2 px-2 py-2 rounded text-muted hover:text-fg hover:bg-surface-elevated text-sm font-medium transition-colors"
     >
-      {isDark ? 'Theme: Dark' : 'Theme: Light'}
+      <SunMoonIcon className="w-4 h-4 shrink-0" />
+      {!collapsed && <span>{isDark ? 'Light theme' : 'Dark theme'}</span>}
     </button>
   );
 }

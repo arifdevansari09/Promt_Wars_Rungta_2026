@@ -1,6 +1,7 @@
 'use client';
 
 import type { ProgressEventPayload, ProgressStep } from '@/lib/schemas';
+import { CheckIcon } from './Icons';
 
 const STEPS: Array<{ key: ProgressStep; label: string }> = [
   { key: 'fetch', label: 'Fetching repository' },
@@ -10,63 +11,91 @@ const STEPS: Array<{ key: ProgressStep; label: string }> = [
 ];
 
 interface ProgressStepsProps {
+  repoUrl: string;
   progress: ProgressEventPayload;
   onCancel: () => void;
 }
 
-export function ProgressSteps({ progress, onCancel }: ProgressStepsProps) {
+export function ProgressSteps({ repoUrl, progress, onCancel }: ProgressStepsProps) {
   const activeIdx = STEPS.findIndex((s) => s.key === progress.step);
 
   return (
-    <section
-      aria-label="Analysis progress"
-      className="rounded-xl border border-border bg-surface p-6 space-y-6"
-    >
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold">Analyzing repository</h2>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="min-h-[44px] px-4 py-2 rounded-lg border border-border bg-bg text-fg text-sm font-medium hover:border-border-strong"
-        >
-          Cancel
-        </button>
-      </div>
+    <div className="flex-1 flex flex-col items-center justify-center py-8">
+      <article className="w-full max-w-lg p-6 rounded bg-surface border border-border flex flex-col gap-6">
+        <header className="flex items-center justify-between gap-4 border-b border-border pb-4">
+          <div className="flex flex-col gap-1 min-w-0">
+            <h2 className="text-[18px] leading-6 font-semibold text-fg">
+              Running repository audit
+            </h2>
+            <span className="font-mono text-xs text-muted truncate">{repoUrl}</span>
+          </div>
+          <span className="text-xs font-medium tabular-nums text-muted shrink-0">
+            {progress.pct}%
+          </span>
+        </header>
 
-      <div className="w-full h-2 rounded-full bg-surface-elevated overflow-hidden border border-border">
-        <div
-          className="h-full bg-accent transition-all duration-300"
-          style={{ width: `${Math.min(100, Math.max(5, progress.pct))}%` }}
-        />
-      </div>
+        <ol aria-label="Analysis progress" className="flex flex-col gap-4">
+          {STEPS.map((step, idx) => {
+            const isDone = progress.step === 'done' || (activeIdx >= 0 && idx < activeIdx);
+            const isCurrent = idx === activeIdx && progress.step !== 'done';
 
-      <ol className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-        {STEPS.map((step, idx) => {
-          const isDone = progress.step === 'done' || (activeIdx >= 0 && idx < activeIdx);
-          const isCurrent = idx === activeIdx && progress.step !== 'done';
-          return (
-            <li
-              key={step.key}
-              className={`rounded-lg border p-3 text-sm ${
-                isCurrent
-                  ? 'border-border-strong bg-surface-elevated font-semibold text-fg'
-                  : isDone
-                    ? 'border-border bg-bg text-fg'
-                    : 'border-border bg-bg text-muted'
-              }`}
-            >
-              <span className="mr-2" aria-hidden="true">
-                {isDone ? '[x]' : isCurrent ? '[>]' : '[ ]'}
-              </span>
-              {step.label}
-            </li>
-          );
-        })}
-      </ol>
+            return (
+              <li
+                key={step.key}
+                aria-current={isCurrent ? 'step' : undefined}
+                className="flex items-start gap-4"
+              >
+                {isDone ? (
+                  <div className="w-6 h-6 rounded-full border border-border bg-surface-elevated flex items-center justify-center shrink-0">
+                    <CheckIcon className="w-3.5 h-3.5 text-fg" />
+                  </div>
+                ) : isCurrent ? (
+                  <div className="w-6 h-6 rounded-full border-2 border-fg flex items-center justify-center shrink-0">
+                    <span className="w-2 h-2 rounded-full bg-fg" />
+                  </div>
+                ) : (
+                  <div className="w-6 h-6 rounded-full border border-border flex items-center justify-center shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted" />
+                  </div>
+                )}
 
-      <p role="status" aria-live="polite" className="text-sm text-muted">
-        {progress.message} ({progress.pct}%)
-      </p>
-    </section>
+                <div className="flex-1 flex flex-col gap-2 pt-0.5">
+                  <span
+                    className={`text-sm font-medium ${
+                      isCurrent ? 'text-fg' : 'text-muted'
+                    }`}
+                  >
+                    {step.label}
+                  </span>
+                  {isCurrent && (
+                    <>
+                      <div className="w-full h-1 rounded-full bg-border overflow-hidden">
+                        <div
+                          className="h-full bg-fg rounded-full transition-all duration-200"
+                          style={{ width: `${Math.min(100, Math.max(8, progress.pct))}%` }}
+                        />
+                      </div>
+                      <p role="status" aria-live="polite" className="text-[13px] text-muted">
+                        {progress.message}
+                      </p>
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        <footer className="pt-4 border-t border-border flex items-center justify-end">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="min-h-[40px] inline-flex items-center justify-center px-4 py-2 rounded bg-transparent border border-border text-fg text-sm font-medium hover:bg-surface-elevated"
+          >
+            Cancel
+          </button>
+        </footer>
+      </article>
+    </div>
   );
 }

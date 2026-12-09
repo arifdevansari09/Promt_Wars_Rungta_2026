@@ -2,6 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { HistoryList } from '@/components/HistoryList';
+import {
+  FileBarChartIcon,
+  HistoryIcon,
+  PanelLeftIcon,
+  ScanSearchIcon,
+  TerminalIcon,
+} from '@/components/Icons';
 import { ProgressSteps } from '@/components/ProgressSteps';
 import { RepoForm } from '@/components/RepoForm';
 import { ReportView } from '@/components/ReportView';
@@ -13,6 +20,7 @@ type ViewState = 'home' | 'analyzing' | 'report';
 
 export default function HomePage() {
   const [view, setView] = useState<ViewState>('home');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [lastUrl, setLastUrl] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<ProgressEventPayload>({
@@ -105,62 +113,162 @@ export default function HomePage() {
     setView('home');
   }
 
+  const pageTitle = view === 'analyzing' ? 'Analyzing' : view === 'report' ? 'Report' : 'Analyze';
+
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto max-w-[1100px] px-4 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="inline-block w-3 h-3 rounded-sm bg-fg" aria-hidden="true" />
-            <span className="text-lg font-semibold tracking-tight text-fg">PreFlight AI</span>
+    <div className="min-h-screen flex bg-bg text-fg">
+      {/* Left Collapsible Sidebar (240px / 64px) */}
+      <aside
+        className={`hidden md:flex flex-col justify-between shrink-0 min-h-screen border-r border-border bg-surface transition-all ${
+          sidebarCollapsed ? 'w-16' : 'w-60'
+        }`}
+      >
+        <div className="flex flex-col gap-6 p-4">
+          <div className="flex items-center justify-between gap-2 px-2 py-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <TerminalIcon className="w-4 h-4 shrink-0 text-fg" />
+              {!sidebarCollapsed && (
+                <span className="text-sm font-semibold text-fg truncate">PreFlight AI</span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((c) => !c)}
+              aria-label="Toggle sidebar"
+              className="p-1.5 rounded text-muted hover:text-fg hover:bg-surface-elevated"
+            >
+              <PanelLeftIcon className="w-4 h-4" />
+            </button>
           </div>
-          <ThemeToggle />
+
+          <nav aria-label="Primary navigation" className="flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={() => setView('home')}
+              aria-current={view !== 'report' ? 'page' : undefined}
+              className={`min-h-[40px] flex items-center gap-2.5 px-2.5 py-2 rounded text-sm font-medium transition-colors ${
+                view !== 'report'
+                  ? 'bg-surface-elevated border border-border text-fg'
+                  : 'text-muted hover:text-fg hover:bg-surface-elevated'
+              }`}
+            >
+              <ScanSearchIcon className="w-4 h-4 shrink-0" />
+              {!sidebarCollapsed && <span>Analyze</span>}
+            </button>
+
+            <button
+              type="button"
+              disabled={!report}
+              onClick={() => report && setView('report')}
+              aria-current={view === 'report' ? 'page' : undefined}
+              className={`min-h-[40px] flex items-center gap-2.5 px-2.5 py-2 rounded text-sm font-medium transition-colors disabled:opacity-40 ${
+                view === 'report'
+                  ? 'bg-surface-elevated border border-border text-fg'
+                  : 'text-muted hover:text-fg hover:bg-surface-elevated'
+              }`}
+            >
+              <FileBarChartIcon className="w-4 h-4 shrink-0" />
+              {!sidebarCollapsed && <span>Report</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setView('home')}
+              className="min-h-[40px] flex items-center gap-2.5 px-2.5 py-2 rounded text-sm font-medium text-muted hover:text-fg hover:bg-surface-elevated transition-colors"
+            >
+              <HistoryIcon className="w-4 h-4 shrink-0" />
+              {!sidebarCollapsed && <span>History</span>}
+            </button>
+          </nav>
         </div>
-      </header>
 
-      <main id="main-content" className="flex-1 mx-auto w-full max-w-[1100px] px-4 py-10 space-y-8">
-        {view === 'home' && (
-          <div className="space-y-8">
-            <div className="space-y-2 max-w-2xl">
-              <h1 className="text-3xl font-semibold tracking-tight text-fg">
-                Audit your repo before the judges do
-              </h1>
-              <p className="text-sm text-muted">
-                Static analysis and Gemini AI review across Code Quality, Security, Efficiency,
-                Testing, Accessibility, and Submission Readiness.
-              </p>
+        <div className="p-4 border-t border-border">
+          <ThemeToggle collapsed={sidebarCollapsed} />
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 px-6 py-4 border-b border-border bg-bg">
+          <h1 className="text-[18px] leading-6 font-semibold tracking-tight text-fg">
+            {pageTitle}
+          </h1>
+          {report && view === 'report' && (
+            <div className="flex items-center gap-2 font-mono text-xs text-muted">
+              <span>
+                {report.repo.owner}/{report.repo.name}
+              </span>
+              <span aria-hidden="true">/</span>
+              <span>{report.repo.branch}</span>
             </div>
+          )}
+        </header>
 
-            <div className="rounded-xl border border-border bg-surface p-6">
-              <RepoForm onSubmit={startAnalysis} externalError={error} />
-            </div>
+        <main
+          id="main-content"
+          className={`flex-1 w-full max-w-[1200px] mx-auto px-6 pb-24 md:pb-12 flex flex-col ${
+            view === 'home' ? 'py-12 items-center gap-12' : 'py-6 gap-6'
+          }`}
+        >
+          {view === 'home' && (
+            <>
+              <section aria-labelledby="analyze-heading" className="w-full max-w-2xl">
+                <RepoForm onSubmit={startAnalysis} externalError={error} />
+              </section>
+              <HistoryList entries={history} onSelectRepo={startAnalysis} />
+            </>
+          )}
 
-            <HistoryList entries={history} onSelectRepo={startAnalysis} />
-          </div>
-        )}
+          {view === 'analyzing' && (
+            <ProgressSteps repoUrl={lastUrl} progress={progress} onCancel={handleCancel} />
+          )}
 
-        {view === 'analyzing' && <ProgressSteps progress={progress} onCancel={handleCancel} />}
-
-        {view === 'report' && report && (
-          <>
-            <h1 className="sr-only">
-              Analysis Report for {report.repo.owner}/{report.repo.name}
-            </h1>
+          {view === 'report' && report && (
             <ReportView
               report={report}
               history={history}
               onReanalyze={() => startAnalysis(lastUrl)}
               onReset={() => setView('home')}
             />
-          </>
-        )}
-      </main>
+          )}
+        </main>
+      </div>
 
-      <footer className="border-t border-border bg-surface">
-        <div className="mx-auto max-w-[1100px] px-4 py-4 text-xs text-muted flex flex-wrap justify-between gap-2">
-          <span>PreFlight AI — Public repository quality &amp; readiness auditor</span>
-          <span>Built with Google Antigravity and Gemini API</span>
-        </div>
-      </footer>
+      {/* Mobile Bottom Nav */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-border bg-surface py-2"
+      >
+        <button
+          type="button"
+          onClick={() => setView('home')}
+          className={`flex flex-col items-center gap-1 text-xs font-medium ${
+            view !== 'report' ? 'text-fg' : 'text-muted'
+          }`}
+        >
+          <ScanSearchIcon className="w-4 h-4" />
+          <span>Analyze</span>
+        </button>
+        <button
+          type="button"
+          disabled={!report}
+          onClick={() => report && setView('report')}
+          className={`flex flex-col items-center gap-1 text-xs font-medium disabled:opacity-40 ${
+            view === 'report' ? 'text-fg' : 'text-muted'
+          }`}
+        >
+          <FileBarChartIcon className="w-4 h-4" />
+          <span>Report</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setView('home')}
+          className="flex flex-col items-center gap-1 text-xs font-medium text-muted"
+        >
+          <HistoryIcon className="w-4 h-4" />
+          <span>History</span>
+        </button>
+      </nav>
     </div>
   );
 }

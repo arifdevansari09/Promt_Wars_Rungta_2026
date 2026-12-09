@@ -1,48 +1,63 @@
 import type { ReadinessCheck } from '@/lib/schemas';
+import { AlertCircleIcon, CheckCircleIcon, XCircleIcon } from './Icons';
 
 export function ReadinessChecklist({ checks }: { checks: ReadinessCheck[] }) {
   const failedCount = checks.filter((c) => !c.passed).length;
+  const passedCount = checks.length - failedCount;
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-border bg-surface p-4 flex items-center justify-between">
-        <div>
-          <h3 className="text-base font-semibold text-fg">
+    <section aria-labelledby="readiness-heading" className="flex flex-col gap-4">
+      <h3 id="readiness-heading" className="text-[18px] leading-6 font-semibold text-fg">
+        Readiness checklist
+      </h3>
+
+      <div className="flex items-center justify-between gap-4 px-6 py-4 rounded bg-surface-elevated border border-border">
+        <div className="flex items-center gap-2">
+          {failedCount === 0 ? (
+            <CheckCircleIcon className="w-4 h-4 shrink-0 text-fg" />
+          ) : (
+            <AlertCircleIcon className="w-4 h-4 shrink-0 text-fg" />
+          )}
+          <span className="text-sm font-semibold text-fg">
             {failedCount === 0
               ? 'Ready to submit'
-              : `${failedCount} ${failedCount === 1 ? 'issue' : 'issues'} to fix before submitting`}
-          </h3>
-          <p className="text-xs text-muted mt-1">
-            Checks repository visibility, single branch rule, 10 MB size cap, .git link format, and docs.
-          </p>
+              : `${failedCount} ${failedCount === 1 ? 'issue' : 'issues'} to fix`}
+          </span>
         </div>
-        <span className="px-3 py-1 rounded border border-border-strong text-xs font-mono font-semibold">
-          {checks.length - failedCount}/{checks.length} PASS
+        <span className="text-xs font-medium tabular-nums text-muted">
+          {passedCount} of {checks.length} passed
         </span>
       </div>
 
-      <ul className="space-y-2">
+      <ul className="rounded bg-surface border border-border divide-y divide-border">
         {checks.map((check) => (
           <li
             key={check.key}
-            className="rounded-xl border border-border bg-surface p-4 flex items-start gap-3"
+            className="flex items-center justify-between gap-4 px-6 py-4"
           >
+            <div className="flex items-center gap-4">
+              {check.passed ? (
+                <CheckCircleIcon className="w-4 h-4 shrink-0 text-fg" />
+              ) : (
+                <XCircleIcon className="w-4 h-4 shrink-0 text-fg" />
+              )}
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium text-fg">{check.label}</span>
+                <span className="text-[13px] text-muted">{check.detail}</span>
+              </div>
+            </div>
             <span
-              className={`inline-flex items-center justify-center px-2 py-0.5 rounded border text-xs font-mono font-semibold shrink-0 ${
+              className={`px-2 py-0.5 rounded-sm text-xs font-medium shrink-0 ${
                 check.passed
-                  ? 'bg-accent text-accent-fg border-accent'
-                  : 'bg-bg text-fg border-border-strong'
+                  ? 'border border-border text-fg'
+                  : 'bg-accent text-accent-fg'
               }`}
             >
-              {check.passed ? 'PASS' : 'FAIL'}
+              {check.passed ? 'Pass' : 'Fail'}
             </span>
-            <div className="space-y-1">
-              <div className="text-sm font-medium text-fg">{check.label}</div>
-              <div className="text-xs text-muted">{check.detail}</div>
-            </div>
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

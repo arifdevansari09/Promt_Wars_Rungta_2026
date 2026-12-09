@@ -47,64 +47,69 @@ export function RepoForm({ onSubmit, disabled = false, externalError = null }: R
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4">
-      <div>
-        <label htmlFor="repo-url-input" className="block text-sm font-medium text-fg mb-2">
-          GitHub repository URL
-        </label>
-        <div className="flex flex-col sm:flex-row gap-3">
-          <input
-            id="repo-url-input"
-            name="repoUrl"
-            type="url"
-            value={url}
-            onChange={(e) => {
-              setUrl(e.target.value);
-              if (localError) setLocalError(null);
-            }}
-            placeholder="https://github.com/owner/repository"
-            aria-describedby="repo-url-help repo-url-error"
-            aria-invalid={Boolean(errorMessage)}
-            disabled={disabled}
-            className="flex-1 min-h-[44px] px-3.5 py-2.5 rounded-xl border border-border bg-surface text-fg placeholder:text-muted text-sm"
-          />
-          <button
-            type="submit"
-            disabled={disabled}
-            className="min-h-[44px] px-6 py-2.5 rounded-xl bg-accent text-accent-fg font-semibold text-sm hover:opacity-90 disabled:opacity-50 transition-opacity"
-          >
-            Analyze
-          </button>
-        </div>
-        <p id="repo-url-help" className="mt-2 text-xs text-muted">
-          Public repositories only. Accepts standard URLs, .git suffix, or /tree/branch links.
-        </p>
-        {errorMessage ? (
-          <p id="repo-url-error" role="alert" className="mt-2 text-sm font-medium text-fg">
-            Error: {errorMessage}
+    <article className="p-6 rounded bg-surface border border-border flex flex-col gap-4">
+      <h2 id="analyze-heading" className="text-[18px] leading-6 font-semibold tracking-tight text-fg">
+        Audit a repository
+      </h2>
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <label htmlFor="repo-url-input" className="text-sm font-medium text-fg">
+            GitHub repository URL
+          </label>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              id="repo-url-input"
+              name="repoUrl"
+              type="url"
+              value={url}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                if (localError) setLocalError(null);
+              }}
+              placeholder="https://github.com/vercel/next.js"
+              aria-describedby="repo-url-hint repo-url-error"
+              aria-invalid={Boolean(errorMessage)}
+              disabled={disabled}
+              className="flex-1 min-h-[44px] px-4 py-2 rounded bg-bg dark:bg-surface-elevated border border-border text-fg placeholder:text-disabled font-mono text-[13px]"
+            />
+            <button
+              type="submit"
+              disabled={disabled}
+              className="min-h-[44px] inline-flex items-center justify-center px-6 py-2 rounded bg-accent text-accent-fg text-sm font-medium hover:opacity-90 disabled:opacity-50 shrink-0 transition-opacity"
+            >
+              Analyze
+            </button>
+          </div>
+          <p id="repo-url-hint" className="text-[13px] text-muted">
+            Public repositories only. Accepts standard URLs, .git suffix, or /tree/branch links.
           </p>
-        ) : (
-          <span id="repo-url-error" className="sr-only" />
-        )}
-      </div>
+          {errorMessage ? (
+            <p id="repo-url-error" role="alert" className="text-sm font-medium text-fg">
+              {errorMessage}
+            </p>
+          ) : (
+            <span id="repo-url-error" className="sr-only" />
+          )}
+        </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-muted">Examples:</span>
-        {EXAMPLES.map((ex) => (
-          <button
-            key={ex.label}
-            type="button"
-            disabled={disabled}
-            onClick={() => {
-              setUrl(ex.url);
-              setLocalError(null);
-            }}
-            className="min-h-[36px] px-3 py-1 rounded-lg border border-border bg-surface text-fg hover:border-border-strong transition-colors"
-          >
-            {ex.label}
-          </button>
-        ))}
-      </div>
-    </form>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-muted">Try:</span>
+          {EXAMPLES.map((ex) => (
+            <button
+              key={ex.label}
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                setUrl(ex.url);
+                setLocalError(null);
+              }}
+              className="min-h-[32px] px-2.5 py-1 rounded-sm border border-border bg-bg text-fg font-mono hover:bg-surface-elevated transition-colors"
+            >
+              {ex.label}
+            </button>
+          ))}
+        </div>
+      </form>
+    </article>
   );
 }

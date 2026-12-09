@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { DIMENSION_LABELS } from '@/lib/prompts';
 import type { Finding } from '@/lib/schemas';
 import { CopyButton } from './CopyButton';
+import { XIcon } from './Icons';
 import { SeverityBadge } from './SeverityBadge';
 
 interface FindingDrawerProps {
@@ -66,62 +67,62 @@ export function FindingDrawer({ finding, onClose }: FindingDrawerProps) {
         aria-modal="true"
         aria-labelledby="drawer-finding-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg h-full bg-bg border-l border-border p-6 overflow-y-auto flex flex-col gap-5"
+        className="w-full md:w-[440px] h-full bg-surface dark:bg-surface-elevated border-l border-border flex flex-col"
       >
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <SeverityBadge severity={finding.severity} />
-              <span className="text-xs font-mono text-muted">{finding.ruleId}</span>
-              <span className="text-xs text-muted">
-                {DIMENSION_LABELS[finding.dimension]}
-              </span>
-            </div>
-            <h3 id="drawer-finding-title" className="text-lg font-semibold text-fg">
-              {finding.title}
-            </h3>
+        <header className="flex items-center justify-between gap-4 px-6 py-4 border-b border-border">
+          <div className="flex items-center gap-3">
+            <SeverityBadge severity={finding.severity} />
+            <span className="text-[13px] text-muted">
+              {DIMENSION_LABELS[finding.dimension]}
+            </span>
           </div>
           <button
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
-            aria-label="Close finding details"
-            className="min-h-[44px] min-w-[44px] px-3 rounded-lg border border-border bg-surface text-fg text-sm font-medium hover:border-border-strong"
+            aria-label="Close finding drawer"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center p-1.5 rounded border border-border text-muted hover:text-fg"
           >
-            Close
+            <XIcon className="w-4 h-4" />
           </button>
-        </div>
+        </header>
 
-        <div className="text-xs font-mono text-muted border border-border rounded-lg p-3 bg-surface">
-          Location: {location} ({finding.source} analysis)
-        </div>
-
-        <section className="space-y-1">
-          <h4 className="text-sm font-semibold text-fg">Evidence</h4>
-          <pre className="p-3 rounded-lg border border-border bg-surface text-xs font-mono overflow-x-auto whitespace-pre-wrap text-fg">
-            {finding.evidence}
-          </pre>
-        </section>
-
-        <section className="space-y-1">
-          <h4 className="text-sm font-semibold text-fg">Why it matters</h4>
-          <p className="text-sm text-muted">{finding.explanation}</p>
-        </section>
-
-        <section className="space-y-1">
-          <h4 className="text-sm font-semibold text-fg">How to fix</h4>
-          <p className="text-sm text-fg">{finding.fixHint}</p>
-        </section>
-
-        <section className="space-y-2 pt-2 border-t border-border">
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-semibold text-fg">Agent Fix Prompt</h4>
-            <CopyButton text={finding.fixPrompt} label="Copy fix prompt" />
+        <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
+          <div className="flex flex-col gap-1">
+            <h3 id="drawer-finding-title" className="text-[18px] leading-6 font-semibold text-fg">
+              {finding.title}
+            </h3>
+            <span className="font-mono text-xs text-muted">
+              {location} · {finding.ruleId} ({finding.source})
+            </span>
           </div>
-          <pre className="p-3 rounded-lg border border-border bg-surface text-xs font-mono overflow-x-auto whitespace-pre-wrap text-muted">
-            {finding.fixPrompt}
-          </pre>
-        </section>
+
+          <section className="flex flex-col gap-1">
+            <h4 className="text-sm font-semibold text-fg">Explanation</h4>
+            <p className="text-sm leading-relaxed text-muted">{finding.explanation}</p>
+          </section>
+
+          <section className="flex flex-col gap-1">
+            <h4 className="text-sm font-semibold text-fg">Evidence</h4>
+            <pre className="p-4 rounded bg-bg border border-border font-mono text-xs text-fg overflow-x-auto whitespace-pre-wrap">
+              <code>{finding.evidence}</code>
+            </pre>
+          </section>
+
+          <section className="flex flex-col gap-1">
+            <h4 className="text-sm font-semibold text-fg">Fix hint</h4>
+            <p className="text-sm leading-relaxed text-muted">{finding.fixHint}</p>
+          </section>
+        </div>
+
+        <footer className="px-6 py-4 border-t border-border flex items-center justify-end">
+          <CopyButton
+            text={finding.fixPrompt}
+            label="Copy fix prompt"
+            variant="primary"
+            className="w-full sm:w-auto"
+          />
+        </footer>
       </div>
     </div>
   );

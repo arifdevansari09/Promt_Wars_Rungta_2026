@@ -14,29 +14,32 @@ export function DimensionCard({ item, onSelect }: DimensionCardProps) {
     <button
       type="button"
       onClick={() => onSelect(item.dimension)}
-      className="w-full text-left rounded-xl border border-border bg-surface p-4 hover:border-border-strong transition-colors space-y-3"
+      className="w-full text-left p-4 rounded bg-surface border border-border hover:bg-surface-elevated transition-colors flex flex-col justify-between gap-2"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold text-sm text-fg">{label}</span>
-        <span className="text-sm font-mono font-semibold text-fg">
-          {isNa ? 'N/A' : `${item.score}/100`}
+        <span className="text-sm font-semibold text-fg">{label}</span>
+        <span className="text-xs font-medium tabular-nums text-muted">
+          {item.findingCount} {item.findingCount === 1 ? 'finding' : 'findings'}
         </span>
       </div>
 
-      <div className="w-full h-1.5 rounded-full bg-surface-elevated overflow-hidden border border-border">
-        <div
-          className="h-full bg-fg"
-          style={{ width: `${isNa ? 0 : item.score}%` }}
-        />
+      <div className="flex items-baseline gap-2">
+        <span
+          className={`text-2xl font-semibold tracking-tight tabular-nums ${
+            isNa ? 'text-muted' : 'text-fg'
+          }`}
+        >
+          {isNa ? 'N/A' : item.score}
+        </span>
       </div>
 
-      <p className="text-xs text-muted line-clamp-2">{item.rationale}</p>
-
-      <div className="text-xs text-muted">
-        {isNa
-          ? 'Not applicable — no UI files found'
-          : `${item.findingCount} ${item.findingCount === 1 ? 'finding' : 'findings'}`}
+      <div className="w-full h-1 rounded-full bg-border overflow-hidden">
+        {!isNa && (
+          <div className="h-full bg-fg rounded-full" style={{ width: `${item.score}%` }} />
+        )}
       </div>
+
+      <p className="text-[13px] leading-5 text-muted line-clamp-2">{item.rationale}</p>
     </button>
   );
 }

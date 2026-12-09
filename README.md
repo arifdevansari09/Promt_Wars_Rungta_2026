@@ -71,6 +71,6 @@ Next.js Route Handler (Node.js)
 
 ## Decisions
 
-- **Monochrome Design System**: Applied a strict black/grey/white palette (dark default with light toggle) and geometric shape + text labels for all severity badges. Because the Stitch project URL required interactive Google authentication, the layout and components were implemented directly from PRD Section 9.
+- **Monochrome Design System**: Applied the exact Stitch project (`9826748127692723468`) black/grey/white palette (`#0A0A0A`, `#121212`, `#1A1A1A`, `#FAFAFA` dark; `#FFFFFF`, `#F7F7F7`, `#EFEFEF`, `#0A0A0A` light), collapsible 240px/64px sidebar + mobile bottom bar, 3x2 dimension grid + score ring, underline tabs, right-side detail drawer, and SVG geometric shape + text labels for all severity badges.
 - **No Database**: Uses an in-memory LRU cache (`owner/repo@sha`, 15-minute TTL) and sliding-window per-IP rate limiter on the server, plus `localStorage` for client history.
 - **Rollup WASM Override**: Aliased `rollup` to `@rollup/wasm-node` in `package.json` so Vitest runs cleanly in environments where native `.node` addons are restricted, while remaining compatible with Linux CI.

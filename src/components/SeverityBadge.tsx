@@ -1,41 +1,54 @@
 import type { Severity } from '@/lib/schemas';
 
-const SEVERITY_CONFIG: Record<Severity, { symbol: string; label: string; style: string }> = {
-  critical: {
-    symbol: '◆',
-    label: 'CRITICAL',
-    style: 'bg-accent text-accent-fg border-accent font-semibold',
-  },
-  high: {
-    symbol: '▲',
-    label: 'HIGH',
-    style: 'bg-surface-elevated text-fg border-border-strong font-semibold',
-  },
-  medium: {
-    symbol: '■',
-    label: 'MEDIUM',
-    style: 'bg-surface text-fg border-border-strong font-medium',
-  },
-  low: {
-    symbol: '●',
-    label: 'LOW',
-    style: 'bg-surface text-muted border-border font-medium',
-  },
-  info: {
-    symbol: '○',
-    label: 'INFO',
-    style: 'bg-bg text-muted border-border border-dashed font-normal',
-  },
-};
+export function SeverityShape({ severity, className = 'w-3 h-3 shrink-0' }: { severity: Severity; className?: string }) {
+  if (severity === 'critical') {
+    return (
+      <svg className={className} viewBox="0 0 12 12" aria-hidden="true">
+        <rect x="1" y="1" width="10" height="10" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (severity === 'high') {
+    return (
+      <svg className={className} viewBox="0 0 12 12" aria-hidden="true">
+        <circle cx="6" cy="6" r="5" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (severity === 'medium') {
+    return (
+      <svg className={className} viewBox="0 0 12 12" aria-hidden="true">
+        <circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M6 1.5 A4.5 4.5 0 0 0 6 10.5 Z" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (severity === 'low') {
+    return (
+      <svg className={className} viewBox="0 0 12 12" aria-hidden="true">
+        <circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg className={className} viewBox="0 0 12 12" aria-hidden="true">
+      <line x1="2" y1="6" x2="10" y2="6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
-  const cfg = SEVERITY_CONFIG[severity];
+  const isBold = severity === 'critical';
+  const isMuted = severity === 'low' || severity === 'info';
+
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border text-xs tracking-wide ${cfg.style}`}
+      className={`inline-flex items-center gap-2 text-xs tracking-wide uppercase ${
+        isBold ? 'font-bold text-fg' : isMuted ? 'font-medium text-muted' : 'font-medium text-fg'
+      }`}
     >
-      <span aria-hidden="true">{cfg.symbol}</span>
-      <span>{cfg.label}</span>
+      <SeverityShape severity={severity} />
+      <span>{severity.toUpperCase()}</span>
     </span>
   );
 }
