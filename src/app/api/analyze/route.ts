@@ -120,8 +120,12 @@ export async function POST(req: NextRequest): Promise<Response> {
         const cacheKey = `${ingested.meta.owner}/${ingested.meta.name}@${ingested.meta.sha}`;
         const cached = reportCache.get(cacheKey);
         if (cached) {
+          const refreshedReport = ReportSchema.parse({
+            ...cached,
+            analyzedAt: new Date().toISOString(),
+          });
           sendProgress({ step: 'done', pct: 100, message: 'Loaded cached report.' });
-          controller.enqueue(encoder.encode(formatSseEvent('result', cached)));
+          controller.enqueue(encoder.encode(formatSseEvent('result', refreshedReport)));
           controller.close();
           return;
         }

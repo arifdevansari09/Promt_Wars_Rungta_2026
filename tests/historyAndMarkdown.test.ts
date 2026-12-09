@@ -53,6 +53,15 @@ describe('history and markdown', () => {
     expect(getPreviousScore(list, 'acme/demo', second.analyzedAt)).toBe(85);
   });
 
+  it('preserves repeated analyses of the same repository', () => {
+    saveHistory(SAMPLE_REPORT);
+    const reanalyzed = { ...SAMPLE_REPORT, analyzedAt: '2026-12-09T12:00:00.000Z', overall: 88 };
+    const list = saveHistory(reanalyzed);
+
+    expect(list).toHaveLength(2);
+    expect(list[0]?.overall).toBe(88);
+  });
+
   it('exports report to Markdown', () => {
     const md = reportToMarkdown(SAMPLE_REPORT);
     expect(md).toContain('# PreFlight AI Report: acme/demo');

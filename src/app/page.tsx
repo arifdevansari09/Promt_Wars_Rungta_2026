@@ -16,7 +16,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { readHistory, saveHistory } from '@/lib/history';
 import type { HistoryEntry, ProgressEventPayload, Report } from '@/lib/schemas';
 
-type ViewState = 'home' | 'analyzing' | 'report';
+type ViewState = 'home' | 'history' | 'analyzing' | 'report';
 
 export default function HomePage() {
   const [view, setView] = useState<ViewState>('home');
@@ -113,7 +113,14 @@ export default function HomePage() {
     setView('home');
   }
 
-  const pageTitle = view === 'analyzing' ? 'Analyzing' : view === 'report' ? 'Report' : 'Analyze';
+  const pageTitle =
+    view === 'analyzing'
+      ? 'Analyzing'
+      : view === 'report'
+        ? 'Report'
+        : view === 'history'
+          ? 'History'
+          : 'Analyze';
 
   return (
     <div className="min-h-screen flex bg-bg text-fg">
@@ -145,9 +152,9 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setView('home')}
-              aria-current={view !== 'report' ? 'page' : undefined}
+              aria-current={view === 'home' ? 'page' : undefined}
               className={`min-h-[40px] flex items-center gap-2.5 px-2.5 py-2 rounded text-sm font-medium transition-colors ${
-                view !== 'report'
+                view === 'home'
                   ? 'bg-surface-elevated border border-border text-fg'
                   : 'text-muted hover:text-fg hover:bg-surface-elevated'
               }`}
@@ -173,8 +180,13 @@ export default function HomePage() {
 
             <button
               type="button"
-              onClick={() => setView('home')}
-              className="min-h-[40px] flex items-center gap-2.5 px-2.5 py-2 rounded text-sm font-medium text-muted hover:text-fg hover:bg-surface-elevated transition-colors"
+              onClick={() => setView('history')}
+              aria-current={view === 'history' ? 'page' : undefined}
+              className={`min-h-[40px] flex items-center gap-2.5 px-2.5 py-2 rounded text-sm font-medium transition-colors ${
+                view === 'history'
+                  ? 'bg-surface-elevated border border-border text-fg'
+                  : 'text-muted hover:text-fg hover:bg-surface-elevated'
+              }`}
             >
               <HistoryIcon className="w-4 h-4 shrink-0" />
               {!sidebarCollapsed && <span>History</span>}
@@ -217,6 +229,28 @@ export default function HomePage() {
               </section>
               <HistoryList entries={history} onSelectRepo={startAnalysis} />
             </>
+          )}
+
+          {view === 'history' && (
+            <section className="w-full flex flex-col gap-6">
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="text-lg font-semibold text-fg">Recent analyses</h2>
+                <button
+                  type="button"
+                  onClick={() => setView('home')}
+                  className="min-h-[40px] px-4 py-2 rounded border border-border text-sm font-medium text-fg hover:bg-surface-elevated"
+                >
+                  New analysis
+                </button>
+              </div>
+              {history.length > 0 ? (
+                <HistoryList entries={history} onSelectRepo={startAnalysis} />
+              ) : (
+                <p className="rounded border border-border bg-surface p-6 text-sm text-muted">
+                  No repositories analyzed yet.
+                </p>
+              )}
+            </section>
           )}
 
           {view === 'analyzing' && (
@@ -262,8 +296,10 @@ export default function HomePage() {
         </button>
         <button
           type="button"
-          onClick={() => setView('home')}
-          className="flex flex-col items-center gap-1 text-xs font-medium text-muted"
+          onClick={() => setView('history')}
+          className={`flex flex-col items-center gap-1 text-xs font-medium ${
+            view === 'history' ? 'text-fg' : 'text-muted'
+          }`}
         >
           <HistoryIcon className="w-4 h-4" />
           <span>History</span>

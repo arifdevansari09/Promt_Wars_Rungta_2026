@@ -128,6 +128,26 @@ describe('UI components and accessibility', () => {
     expect(screen.getByRole('tab', { name: /Findings/i })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('opens the History view from navigation', () => {
+    window.localStorage.setItem(
+      'preflight:history:v1',
+      JSON.stringify([
+        {
+          repo: 'acme/demo',
+          sha: 'abc1234',
+          overall: 84,
+          grade: 'B',
+          timestamp: '2026-12-09T11:00:00.000Z',
+        },
+      ]),
+    );
+    render(<HomePage />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'History' })[0]!);
+    expect(screen.getByRole('heading', { name: 'History' })).toBeInTheDocument();
+    expect(screen.getByText('acme/demo')).toBeInTheDocument();
+  });
+
   it('has zero axe accessibility violations on HomePage', async () => {
     const { container } = render(<HomePage />);
     const results = await axe(container);
