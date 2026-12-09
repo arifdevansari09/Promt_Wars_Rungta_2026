@@ -1,10 +1,16 @@
 'use client';
 
+/**
+ * Repository URL entry form with client-side validation, inline errors, example shortcuts, and
+ * support for an externally supplied error (e.g. a failed analysis from the parent page).
+ */
+
 import { useState, type FormEvent } from 'react';
 
 interface RepoFormProps {
   onSubmit: (repoUrl: string) => void;
   disabled?: boolean;
+  /** Error raised outside the form (for example by the API); shown until the input changes. */
   externalError?: string | null;
 }
 
@@ -13,12 +19,19 @@ const EXAMPLES = [
   { label: 'pallets/flask', url: 'https://github.com/pallets/flask' },
 ];
 
+/**
+ * Validates that the input is an `https://github.com/owner/repo` URL and reports the result.
+ * This is a fast pre-check only; the API re-validates and resolves branches.
+ *
+ * @param props - Submit handler, disabled flag, and optional external error.
+ */
 export function RepoForm({ onSubmit, disabled = false, externalError = null }: RepoFormProps) {
   const [url, setUrl] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
   const errorMessage = localError ?? externalError;
 
+  /** Validates the trimmed URL locally before handing it to the parent. */
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const trimmed = url.trim();
@@ -34,7 +47,9 @@ export function RepoForm({ onSubmit, disabled = false, externalError = null }: R
       }
       const parts = parsed.pathname.split('/').filter(Boolean);
       if (parts.length < 2) {
-        setLocalError('Include both owner and repository name (e.g. https://github.com/owner/repo).');
+        setLocalError(
+          'Include both owner and repository name (e.g. https://github.com/owner/repo).',
+        );
         return;
       }
     } catch {
@@ -48,7 +63,10 @@ export function RepoForm({ onSubmit, disabled = false, externalError = null }: R
 
   return (
     <article className="p-6 rounded bg-surface border border-border flex flex-col gap-4">
-      <h2 id="analyze-heading" className="text-[18px] leading-6 font-semibold tracking-tight text-fg">
+      <h2
+        id="analyze-heading"
+        className="text-[18px] leading-6 font-semibold tracking-tight text-fg"
+      >
         Audit a repository
       </h2>
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">

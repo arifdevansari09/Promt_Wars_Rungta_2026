@@ -1,6 +1,22 @@
+/**
+ * Markdown report renderer.
+ *
+ * Turns a `Report` into a self-contained Markdown document for copy/download. Output is
+ * capped (20 findings) so pasted reports stay readable; nothing here is used for scoring.
+ */
 import { DIMENSION_LABELS } from './prompts';
 import type { Report } from './schemas';
 
+/**
+ * Renders a report as Markdown: header metadata, summary, dimension table, top fixes,
+ * findings and the submission readiness checklist.
+ *
+ * Dimensions without a score render as `N/A` (accessibility is null when no UI exists), and
+ * at most the first 20 findings are listed.
+ *
+ * @param report Report to render.
+ * @returns Markdown document.
+ */
 export function reportToMarkdown(report: Report): string {
   const lines: string[] = [
     `# PreFlight AI Report: ${report.repo.owner}/${report.repo.name}`,

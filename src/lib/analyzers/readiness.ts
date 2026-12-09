@@ -1,8 +1,33 @@
+/**
+ * Submission readiness analyzer.
+ *
+ * Verifies the non-code requirements of the hackathon brief: public repository, exactly one
+ * branch, size under 10 MB, README with setup steps, LICENSE and a `.git` submission link.
+ * Produces both a boolean checklist for the UI and matching findings for scoring.
+ */
 import type { Finding, ReadinessCheck, RepoFile, RepoMeta } from '../schemas';
 import { createFinding } from './helpers';
 
-const RUN_INSTRUCTIONS_RE = /\b(install|npm run|npm test|python|pip install|setup|usage|getting started)\b/i;
+/**
+ * Detects setup/run keywords in README content.
+ *
+ * Keyword matching is intentionally loose: a README that mentions any of these terms in a
+ * heading or code fence is assumed to include instructions.
+ */
+const RUN_INSTRUCTIONS_RE =
+  /\b(install|npm run|npm test|python|pip install|setup|usage|getting started)\b/i;
 
+/**
+ * Builds the human-facing readiness checklist shown on the report.
+ *
+ * When a README exists in the tree but its content was not downloaded, it is treated as
+ * present (only the keyword check is skipped). The `.git` suffix check is advisory, so it
+ * always passes and exists purely to surface the correct submission URL.
+ *
+ * @param files Downloaded files with contents.
+ * @param meta Repository metadata.
+ * @returns Ordered checks, one per submission requirement.
+ */
 export function buildReadinessChecklist(files: RepoFile[], meta: RepoMeta): ReadinessCheck[] {
   const readmeFile = files.find((f) => /^readme(\.md)?$/i.test(f.path.split('/').pop() ?? ''));
   const hasReadme = Boolean(readmeFile) || meta.tree.some((e) => /^readme(\.md)?$/i.test(e.path));
@@ -54,6 +79,16 @@ export function buildReadinessChecklist(files: RepoFile[], meta: RepoMeta): Read
   ];
 }
 
+/**
+ * Emits readiness findings RD001-RD008.
+ *
+ * RD008 (verify the `.git` suffix) is informational and unconditional: static analysis
+ * cannot see the submission form, so the finding is a reminder rather than a defect.
+ *
+ * @param files Downloaded files with contents.
+ * @param meta Repository metadata.
+ * @returns Findings tagged with the `readiness` dimension.
+ */
 export function analyzeReadiness(files: RepoFile[], meta: RepoMeta): Finding[] {
   const findings: Finding[] = [];
   const repoFullName = `${meta.owner}/${meta.name}`;

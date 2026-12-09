@@ -1,8 +1,19 @@
 'use client';
 
+/**
+ * Dark/light theme switch. Toggles the `dark` class on `<html>` and persists the choice to
+ * `localStorage` under `preflight:theme`, matching the key read by the layout's init script.
+ */
+
 import { useEffect, useState } from 'react';
 import { SunMoonIcon } from './Icons';
 
+/**
+ * Reads the theme applied at mount, then flips both the document class and storage on click.
+ * Storage failures are ignored so private-mode browsers still get a working toggle.
+ *
+ * @param props.collapsed - Hides the text label when the sidebar is collapsed.
+ */
 export function ThemeToggle({ collapsed = false }: { collapsed?: boolean }) {
   const [isDark, setIsDark] = useState(true);
 

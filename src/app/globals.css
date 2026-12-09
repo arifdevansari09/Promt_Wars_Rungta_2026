@@ -33,7 +33,11 @@ html.dark {
   html {
     background-color: var(--bg);
     color: var(--fg);
-    font-family: Inter, system-ui, -apple-system, sans-serif;
+    font-family:
+      Inter,
+      system-ui,
+      -apple-system,
+      sans-serif;
   }
 
   body {

@@ -29,9 +29,7 @@ const SAMPLE_REPORT: Report = {
     },
   ],
   findings: [],
-  readiness: [
-    { key: 'public', label: 'Public repository', passed: true, detail: 'Public' },
-  ],
+  readiness: [{ key: 'public', label: 'Public repository', passed: true, detail: 'Public' }],
   suggestedTests: [],
   summary: 'Clean repository.',
   topFixes: ['Add more unit tests'],

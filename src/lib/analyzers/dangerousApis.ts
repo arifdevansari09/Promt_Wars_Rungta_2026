@@ -1,6 +1,14 @@
+/**
+ * Security analyzer for dangerous language and runtime APIs.
+ *
+ * Matches known injection sinks (eval, innerHTML, string-built SQL, shell=True, unsafe
+ * deserialization) plus plaintext `http://` endpoints. Markdown and test files are skipped
+ * because they routinely contain illustrative snippets.
+ */
 import type { Finding, RepoFile, RepoMeta } from '../schemas';
 import { createFinding, getLineNumber, isTestFilePath } from './helpers';
 
+/** Shape of a single regex-based security rule. */
 interface DangerousRule {
   ruleId: string;
   severity: 'high' | 'medium';
@@ -10,6 +18,12 @@ interface DangerousRule {
   fixHint: string;
 }
 
+/**
+ * Rule table for SEC010-SEC013 and SEC015.
+ *
+ * Patterns are deliberately broad and intentionally not exhaustive: this is a fast
+ * pre-flight signal, so a few false negatives are traded for zero parsing dependencies.
+ */
 const RULES: DangerousRule[] = [
   {
     ruleId: 'SEC010',
@@ -53,8 +67,20 @@ const RULES: DangerousRule[] = [
   },
 ];
 
-const HTTP_URL_RE = /http:\/\/(?!localhost\b|127\.0\.0\.1\b|0\.0\.0\.0\b|www\.w3\.org\b)[^\s'"`)]+/gi;
+/**
+ * Matches plain-HTTP URLs, excluding localhost, loopback and the w3.org XML namespace,
+ * which are safe or unavoidable in practice.
+ */
+const HTTP_URL_RE =
+  /http:\/\/(?!localhost\b|127\.0\.0\.1\b|0\.0\.0\.0\b|www\.w3\.org\b)[^\s'"`)]+/gi;
 
+/**
+ * Scans every non-test, non-Markdown file for dangerous API usage and insecure URLs.
+ *
+ * @param files Downloaded files with contents.
+ * @param meta Repository metadata, used for the repo name attached to findings.
+ * @returns Findings tagged with the `security` dimension, one per match.
+ */
 export function analyzeDangerousApis(files: RepoFile[], meta: RepoMeta): Finding[] {
   const findings: Finding[] = [];
   const repoFullName = `${meta.owner}/${meta.name}`;

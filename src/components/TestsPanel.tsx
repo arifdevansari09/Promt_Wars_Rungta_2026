@@ -1,6 +1,16 @@
+/**
+ * Grid of AI-suggested tests, each showing the target file, framework, rationale, code block,
+ * and a copy button. Shows an empty state when the AI run produced no suggestions.
+ */
+
 import type { SuggestedTest } from '@/lib/schemas';
 import { CopyButton } from './CopyButton';
 
+/**
+ * Renders AI test suggestions as a two-column card grid.
+ *
+ * @param props.tests - Suggested tests from the report.
+ */
 export function TestsPanel({ tests }: { tests: SuggestedTest[] }) {
   if (tests.length === 0) {
     return (

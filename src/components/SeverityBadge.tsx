@@ -1,6 +1,24 @@
+/**
+ * Severity indicators. A distinct filled/unfilled shape is paired with each label so severity is
+ * never conveyed by color alone.
+ */
+
 import type { Severity } from '@/lib/schemas';
 
-export function SeverityShape({ severity, className = 'w-3 h-3 shrink-0' }: { severity: Severity; className?: string }) {
+/**
+ * Renders the shape for a severity level: solid square (critical), solid circle (high), half
+ * circle (medium), ring (low), and dash (info).
+ *
+ * @param props.severity - Severity to depict.
+ * @param props.className - Sizing/color classes; defaults to a 12px inline icon.
+ */
+export function SeverityShape({
+  severity,
+  className = 'w-3 h-3 shrink-0',
+}: {
+  severity: Severity;
+  className?: string;
+}) {
   if (severity === 'critical') {
     return (
       <svg className={className} viewBox="0 0 12 12" aria-hidden="true">
@@ -32,11 +50,24 @@ export function SeverityShape({ severity, className = 'w-3 h-3 shrink-0' }: { se
   }
   return (
     <svg className={className} viewBox="0 0 12 12" aria-hidden="true">
-      <line x1="2" y1="6" x2="10" y2="6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <line
+        x1="2"
+        y1="6"
+        x2="10"
+        y2="6"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
 
+/**
+ * Shape plus uppercase label; critical is bold, low and info are muted.
+ *
+ * @param props.severity - Severity to display.
+ */
 export function SeverityBadge({ severity }: { severity: Severity }) {
   const isBold = severity === 'critical';
   const isMuted = severity === 'low' || severity === 'info';

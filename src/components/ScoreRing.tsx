@@ -1,11 +1,24 @@
+/**
+ * Circular overall-score gauge drawn with an SVG stroke offset, plus the letter grade and the
+ * delta against the previous analysis of the same repository (when one exists).
+ */
+
 import type { Grade } from '@/lib/schemas';
 
 interface ScoreRingProps {
+  /** Overall score from 0 to 100. */
   score: number;
   grade: Grade;
+  /** Earlier score for the same repo, or `null` when there is no prior run. */
   previousScore: number | null;
 }
 
+/**
+ * Renders the score ring. The arc length is derived from the circumference, so scores map
+ * linearly to the visible stroke; the delta chip only appears when a previous score exists.
+ *
+ * @param props - Current score, grade, and optional previous score.
+ */
 export function ScoreRing({ score, grade, previousScore }: ScoreRingProps) {
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
@@ -16,14 +29,7 @@ export function ScoreRing({ score, grade, previousScore }: ScoreRingProps) {
     <article className="lg:col-span-3 p-6 rounded bg-surface border border-border flex flex-col items-center justify-center gap-4">
       <div className="relative w-32 h-32 flex items-center justify-center">
         <svg className="w-32 h-32 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
-          <circle
-            cx="60"
-            cy="60"
-            r={radius}
-            fill="none"
-            stroke="var(--border)"
-            strokeWidth="6"
-          />
+          <circle cx="60" cy="60" r={radius} fill="none" stroke="var(--border)" strokeWidth="6" />
           <circle
             cx="60"
             cy="60"

@@ -127,7 +127,12 @@ describe('structure analyzer', () => {
     const meta = makeMeta({ tree: [{ path: 'src/index.ts', type: 'blob', size: 100 }] });
     const longContent = Array.from({ length: 405 }, () => 'const ok = 1;').join('\n');
     const files: RepoFile[] = [
-      { path: 'src/index.ts', size: 100, truncated: false, content: `${longContent}\nconsole.log("hi");` },
+      {
+        path: 'src/index.ts',
+        size: 100,
+        truncated: false,
+        content: `${longContent}\nconsole.log("hi");`,
+      },
     ];
     const findings = analyzeStructure(files, meta);
     expect(findings.some((f) => f.ruleId === 'CQ007')).toBe(true);
@@ -137,7 +142,12 @@ describe('structure analyzer', () => {
 
   it('passes clean structure', () => {
     const files: RepoFile[] = [
-      { path: 'src/index.ts', size: 40, truncated: false, content: 'export const sum = (a: number, b: number) => a + b;' },
+      {
+        path: 'src/index.ts',
+        size: 40,
+        truncated: false,
+        content: 'export const sum = (a: number, b: number) => a + b;',
+      },
     ];
     expect(analyzeStructure(files, makeMeta())).toHaveLength(0);
   });

@@ -1,6 +1,12 @@
+/**
+ * Root layout for the App Router. Loads global styles, declares site metadata, and runs a
+ * blocking theme script so the stored (or system) theme is applied before first paint.
+ */
+
 import type { Metadata } from 'next';
 import './globals.css';
 
+/** Page title and description used for SEO and link previews. */
 export const metadata: Metadata = {
   title: 'PreFlight AI | Repository Quality & Readiness Audit',
   description:
@@ -24,6 +30,12 @@ const themeInitScript = `
 })();
 `;
 
+/**
+ * Renders the document shell: dark-mode default on `<html>`, a skip link for keyboard users,
+ * and the theme bootstrap script. `suppressHydrationWarning` covers the class added pre-hydration.
+ *
+ * @param children - Page content rendered inside the main document body.
+ */
 export default function RootLayout({
   children,
 }: Readonly<{

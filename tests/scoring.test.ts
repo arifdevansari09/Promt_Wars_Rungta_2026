@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  computeReportScores,
-  computeStaticDimensionScore,
-  gradeFromScore,
-} from '@/lib/scoring';
+import { computeReportScores, computeStaticDimensionScore, gradeFromScore } from '@/lib/scoring';
 import { buildFixPrompt } from '@/lib/prompts';
 import { createFinding } from '@/lib/analyzers/helpers';
 import type { GeminiReviewResponse } from '@/lib/schemas';

@@ -1,25 +1,27 @@
 'use client';
 
+/**
+ * Single-page shell for PreFlight AI. Owns the view state machine (home, history, analyzing,
+ * report), streams analysis progress over SSE, and keeps the analysis history in local storage.
+ */
+
 import { useEffect, useRef, useState } from 'react';
+import { AppSidebar, MobileNav, type AppView } from '@/components/AppNav';
 import { HistoryList } from '@/components/HistoryList';
-import {
-  FileBarChartIcon,
-  HistoryIcon,
-  PanelLeftIcon,
-  ScanSearchIcon,
-  TerminalIcon,
-} from '@/components/Icons';
 import { ProgressSteps } from '@/components/ProgressSteps';
 import { RepoForm } from '@/components/RepoForm';
 import { ReportView } from '@/components/ReportView';
-import { ThemeToggle } from '@/components/ThemeToggle';
 import { readHistory, saveHistory } from '@/lib/history';
 import type { HistoryEntry, ProgressEventPayload, Report } from '@/lib/schemas';
+import { parseSseBuffer } from '@/lib/sse';
 
-type ViewState = 'home' | 'history' | 'analyzing' | 'report';
-
+/**
+ * Root client page. Renders the navigation chrome and swaps panels based on `view`. Analyses are
+ * started through `startAnalysis`, which posts to `/api/analyze`, decodes the SSE stream through
+ * {@link parseSseBuffer}, and aborts any in-flight request before starting a new one.
+ */
 export default function HomePage() {
-  const [view, setView] = useState<ViewState>('home');
+  const [view, setView] = useState<AppView>('home');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [lastUrl, setLastUrl] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +38,13 @@ export default function HomePage() {
     setHistory(readHistory());
   }, []);
 
+  /**
+   * Starts an analysis for `repoUrl`, aborting any request already in flight. Progress events are
+   * streamed into `progress`; on `result` the report is stored and persisted to history, on
+   * `error` the server message is surfaced. Aborted runs silently return to the home view.
+   *
+   * @param repoUrl - Public GitHub repository URL to analyze.
+   */
   async function startAnalysis(repoUrl: string) {
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -72,28 +81,19 @@ export default function HomePage() {
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
 
-        const frames = buffer.split('\n\n');
-        buffer = frames.pop() ?? '';
+        const parsed = parseSseBuffer(buffer);
+        buffer = parsed.remainder;
 
-        for (const frame of frames) {
-          const lines = frame.split('\n');
-          const eventLine = lines.find((l) => l.startsWith('event:'));
-          const dataLine = lines.find((l) => l.startsWith('data:'));
-          if (!eventLine || !dataLine) continue;
-
-          const eventName = eventLine.slice(6).trim();
-          const dataText = dataLine.slice(5).trim();
-          const payload = JSON.parse(dataText) as unknown;
-
-          if (eventName === 'progress') {
-            setProgress(payload as ProgressEventPayload);
-          } else if (eventName === 'result') {
-            const parsedReport = payload as Report;
+        for (const { event, data } of parsed.events) {
+          if (event === 'progress') {
+            setProgress(data as ProgressEventPayload);
+          } else if (event === 'result') {
+            const parsedReport = data as Report;
             setReport(parsedReport);
             setHistory(saveHistory(parsedReport));
             setView('report');
-          } else if (eventName === 'error') {
-            const errPayload = payload as { message?: string };
+          } else if (event === 'error') {
+            const errPayload = data as { message?: string };
             throw new Error(errPayload.message ?? 'Analysis failed.');
           }
         }
@@ -108,6 +108,7 @@ export default function HomePage() {
     }
   }
 
+  /** Cancels the running analysis and navigates back to the home view. */
   function handleCancel() {
     abortRef.current?.abort();
     setView('home');
@@ -124,80 +125,13 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen flex bg-bg text-fg">
-      {/* Left Collapsible Sidebar (240px / 64px) */}
-      <aside
-        className={`hidden md:flex flex-col justify-between shrink-0 min-h-screen border-r border-border bg-surface transition-all ${
-          sidebarCollapsed ? 'w-16' : 'w-60'
-        }`}
-      >
-        <div className="flex flex-col gap-6 p-4">
-          <div className="flex items-center justify-between gap-2 px-2 py-1">
-            <div className="flex items-center gap-2 min-w-0">
-              <TerminalIcon className="w-4 h-4 shrink-0 text-fg" />
-              {!sidebarCollapsed && (
-                <span className="text-sm font-semibold text-fg truncate">PreFlight AI</span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed((c) => !c)}
-              aria-label="Toggle sidebar"
-              className="p-1.5 rounded text-muted hover:text-fg hover:bg-surface-elevated"
-            >
-              <PanelLeftIcon className="w-4 h-4" />
-            </button>
-          </div>
-
-          <nav aria-label="Primary navigation" className="flex flex-col gap-1">
-            <button
-              type="button"
-              onClick={() => setView('home')}
-              aria-current={view === 'home' ? 'page' : undefined}
-              className={`min-h-[40px] flex items-center gap-2.5 px-2.5 py-2 rounded text-sm font-medium transition-colors ${
-                view === 'home'
-                  ? 'bg-surface-elevated border border-border text-fg'
-                  : 'text-muted hover:text-fg hover:bg-surface-elevated'
-              }`}
-            >
-              <ScanSearchIcon className="w-4 h-4 shrink-0" />
-              {!sidebarCollapsed && <span>Analyze</span>}
-            </button>
-
-            <button
-              type="button"
-              disabled={!report}
-              onClick={() => report && setView('report')}
-              aria-current={view === 'report' ? 'page' : undefined}
-              className={`min-h-[40px] flex items-center gap-2.5 px-2.5 py-2 rounded text-sm font-medium transition-colors disabled:opacity-40 ${
-                view === 'report'
-                  ? 'bg-surface-elevated border border-border text-fg'
-                  : 'text-muted hover:text-fg hover:bg-surface-elevated'
-              }`}
-            >
-              <FileBarChartIcon className="w-4 h-4 shrink-0" />
-              {!sidebarCollapsed && <span>Report</span>}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setView('history')}
-              aria-current={view === 'history' ? 'page' : undefined}
-              className={`min-h-[40px] flex items-center gap-2.5 px-2.5 py-2 rounded text-sm font-medium transition-colors ${
-                view === 'history'
-                  ? 'bg-surface-elevated border border-border text-fg'
-                  : 'text-muted hover:text-fg hover:bg-surface-elevated'
-              }`}
-            >
-              <HistoryIcon className="w-4 h-4 shrink-0" />
-              {!sidebarCollapsed && <span>History</span>}
-            </button>
-          </nav>
-        </div>
-
-        <div className="p-4 border-t border-border">
-          <ThemeToggle collapsed={sidebarCollapsed} />
-        </div>
-      </aside>
+      <AppSidebar
+        view={view}
+        collapsed={sidebarCollapsed}
+        hasReport={report !== null}
+        onToggleCollapsed={() => setSidebarCollapsed((c) => !c)}
+        onNavigate={setView}
+      />
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -268,43 +202,7 @@ export default function HomePage() {
         </main>
       </div>
 
-      {/* Mobile Bottom Nav */}
-      <nav
-        aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-border bg-surface py-2"
-      >
-        <button
-          type="button"
-          onClick={() => setView('home')}
-          className={`flex flex-col items-center gap-1 text-xs font-medium ${
-            view !== 'report' ? 'text-fg' : 'text-muted'
-          }`}
-        >
-          <ScanSearchIcon className="w-4 h-4" />
-          <span>Analyze</span>
-        </button>
-        <button
-          type="button"
-          disabled={!report}
-          onClick={() => report && setView('report')}
-          className={`flex flex-col items-center gap-1 text-xs font-medium disabled:opacity-40 ${
-            view === 'report' ? 'text-fg' : 'text-muted'
-          }`}
-        >
-          <FileBarChartIcon className="w-4 h-4" />
-          <span>Report</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setView('history')}
-          className={`flex flex-col items-center gap-1 text-xs font-medium ${
-            view === 'history' ? 'text-fg' : 'text-muted'
-          }`}
-        >
-          <HistoryIcon className="w-4 h-4" />
-          <span>History</span>
-        </button>
-      </nav>
+      <MobileNav view={view} hasReport={report !== null} onNavigate={setView} />
     </div>
   );
 }

@@ -1,6 +1,16 @@
+/**
+ * Submission readiness report: an at-a-glance pass/fail summary followed by the per-check list
+ * with labels, details, and status pills.
+ */
+
 import type { ReadinessCheck } from '@/lib/schemas';
 import { AlertCircleIcon, CheckCircleIcon, XCircleIcon } from './Icons';
 
+/**
+ * Renders the readiness checks, or a "ready to submit" banner when nothing failed.
+ *
+ * @param props.checks - Checklist entries produced by the readiness analyzer.
+ */
 export function ReadinessChecklist({ checks }: { checks: ReadinessCheck[] }) {
   const failedCount = checks.filter((c) => !c.passed).length;
   const passedCount = checks.length - failedCount;
@@ -31,10 +41,7 @@ export function ReadinessChecklist({ checks }: { checks: ReadinessCheck[] }) {
 
       <ul className="rounded bg-surface border border-border divide-y divide-border">
         {checks.map((check) => (
-          <li
-            key={check.key}
-            className="flex items-center justify-between gap-4 px-6 py-4"
-          >
+          <li key={check.key} className="flex items-center justify-between gap-4 px-6 py-4">
             <div className="flex items-center gap-4">
               {check.passed ? (
                 <CheckCircleIcon className="w-4 h-4 shrink-0 text-fg" />
@@ -48,9 +55,7 @@ export function ReadinessChecklist({ checks }: { checks: ReadinessCheck[] }) {
             </div>
             <span
               className={`px-2 py-0.5 rounded-sm text-xs font-medium shrink-0 ${
-                check.passed
-                  ? 'border border-border text-fg'
-                  : 'bg-accent text-accent-fg'
+                check.passed ? 'border border-border text-fg' : 'bg-accent text-accent-fg'
               }`}
             >
               {check.passed ? 'Pass' : 'Fail'}

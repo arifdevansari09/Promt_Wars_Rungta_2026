@@ -1,5 +1,10 @@
 'use client';
 
+/**
+ * Filterable findings table: dimension select, severity toggle group, and free-text search over
+ * title, rule id, and file. Clicking a row or its Details button opens the finding drawer.
+ */
+
 import { useMemo, useState } from 'react';
 import { DIMENSION_LABELS } from '@/lib/prompts';
 import type { Dimension, Finding, Severity } from '@/lib/schemas';
@@ -9,11 +14,17 @@ import { SeverityBadge, SeverityShape } from './SeverityBadge';
 
 interface FindingsListProps {
   findings: Finding[];
+  /** Dimension preselected by the score cards; remount via `key` to apply a new value. */
   initialDimension?: Dimension | 'all';
 }
 
 const SEVERITIES: Array<Severity | 'all'> = ['all', 'critical', 'high', 'medium', 'low', 'info'];
 
+/**
+ * Renders the findings table and its filters. Filtering is memoized and purely client-side.
+ *
+ * @param props - Findings to display and the initial dimension filter.
+ */
 export function FindingsList({ findings, initialDimension = 'all' }: FindingsListProps) {
   const [dimensionFilter, setDimensionFilter] = useState<Dimension | 'all'>(initialDimension);
   const [severityFilter, setSeverityFilter] = useState<Severity | 'all'>('all');
@@ -36,7 +47,10 @@ export function FindingsList({ findings, initialDimension = 'all' }: FindingsLis
 
   return (
     <div className="flex flex-col gap-6">
-      <section aria-label="Filter findings" className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section
+        aria-label="Filter findings"
+        className="flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+      >
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Filter by dimension"
@@ -52,7 +66,11 @@ export function FindingsList({ findings, initialDimension = 'all' }: FindingsLis
             ))}
           </select>
 
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by severity">
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Filter by severity"
+          >
             {SEVERITIES.map((sev) => {
               const active = severityFilter === sev;
               return (
@@ -67,7 +85,9 @@ export function FindingsList({ findings, initialDimension = 'all' }: FindingsLis
                       : 'bg-surface text-fg border-border hover:bg-surface-elevated'
                   }`}
                 >
-                  {sev !== 'all' && <SeverityShape severity={sev} className="w-2.5 h-2.5 shrink-0" />}
+                  {sev !== 'all' && (
+                    <SeverityShape severity={sev} className="w-2.5 h-2.5 shrink-0" />
+                  )}
                   <span>{sev}</span>
                 </button>
               );
@@ -77,7 +97,10 @@ export function FindingsList({ findings, initialDimension = 'all' }: FindingsLis
 
         <label className="relative flex items-center w-full lg:w-64">
           <span className="sr-only">Search findings</span>
-          <span aria-hidden="true" className="absolute left-3 text-muted pointer-events-none flex items-center">
+          <span
+            aria-hidden="true"
+            className="absolute left-3 text-muted pointer-events-none flex items-center"
+          >
             <SearchIcon className="w-4 h-4" />
           </span>
           <input

@@ -1,6 +1,23 @@
+/**
+ * Efficiency analyzer.
+ *
+ * Covers repository-level weight (committed dependency directories, oversized assets, near
+ * size limits, dependency count) and per-file runtime hazards (blocking I/O in request
+ * handlers, blocking sleeps in async Python, deeply nested loops).
+ */
 import type { Finding, RepoFile, RepoMeta } from '../schemas';
 import { createFinding, getLineNumber } from './helpers';
 
+/**
+ * Runs all efficiency checks EF001-EF006.
+ *
+ * Repository-level checks read only the metadata tree; per-file checks read downloaded
+ * contents. Findings have no line number when the issue is a whole file or repository.
+ *
+ * @param files Downloaded files with contents.
+ * @param meta Repository metadata (tree, size, file count source).
+ * @returns Findings tagged with the `efficiency` dimension.
+ */
 export function analyzeEfficiency(files: RepoFile[], meta: RepoMeta): Finding[] {
   const findings: Finding[] = [];
   const repoFullName = `${meta.owner}/${meta.name}`;
@@ -29,6 +46,7 @@ export function analyzeEfficiency(files: RepoFile[], meta: RepoMeta): Finding[] 
   }
 
   for (const entry of meta.tree) {
+    // 500 KB per asset: above this, binaries usually belong in external storage.
     if (entry.type === 'blob' && entry.size > 500 * 1024) {
       findings.push(
         createFinding({
@@ -47,6 +65,7 @@ export function analyzeEfficiency(files: RepoFile[], meta: RepoMeta): Finding[] 
     }
   }
 
+  // Warn at ~8.3 MB so there is room to prune before the hard 10 MB (10240 KB) limit.
   if (meta.sizeKb >= 8500) {
     findings.push(
       createFinding({
@@ -85,7 +104,8 @@ export function analyzeEfficiency(files: RepoFile[], meta: RepoMeta): Finding[] 
             file: 'package.json',
             line: 1,
             evidence: `${depCount} total dependencies (> 40)`,
-            explanation: 'Bloated dependency trees increase install time, bundle size, and attack surface.',
+            explanation:
+              'Bloated dependency trees increase install time, bundle size, and attack surface.',
             fixHint: 'Audit and remove unused packages from package.json.',
           }),
         );
@@ -108,7 +128,8 @@ export function analyzeEfficiency(files: RepoFile[], meta: RepoMeta): Finding[] 
           file: file.path,
           line: getLineNumber(file.content, syncMatch.index),
           evidence: syncMatch[0],
-          explanation: 'Synchronous file I/O blocks the Node.js event loop under concurrent requests.',
+          explanation:
+            'Synchronous file I/O blocks the Node.js event loop under concurrent requests.',
           fixHint: 'Use async fs/promises equivalents instead.',
         }),
       );
@@ -135,6 +156,7 @@ export function analyzeEfficiency(files: RepoFile[], meta: RepoMeta): Finding[] 
     }
 
     const lines = file.content.split('\n');
+    // Line-based heuristic: each loop header opens a nesting level, each '}' closes one.
     let loopDepth = 0;
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i] ?? '';

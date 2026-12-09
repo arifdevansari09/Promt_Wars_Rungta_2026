@@ -1,3 +1,11 @@
+/**
+ * `POST /api/analyze` - audits a public GitHub repository and streams the result as SSE.
+ *
+ * Lifecycle: rate limit -> read and validate body -> parse repo URL -> open the event stream,
+ * then ingest from GitHub -> cache lookup (skip analyzers on a known commit) -> static analyzers
+ * -> Gemini review -> score -> cache store -> stream `progress`, `result`, or `error` events.
+ */
+
 import { NextRequest, NextResponse } from 'next/server';
 import { runStaticAnalyzers, buildReadinessChecklist, hasUiFiles } from '@/lib/analyzers';
 import { createFinding } from '@/lib/analyzers/helpers';
@@ -5,6 +13,7 @@ import { reportCache } from '@/lib/cache';
 import { PreFlightError } from '@/lib/errors';
 import { runGeminiReview } from '@/lib/gemini';
 import { ingestGitHubRepo } from '@/lib/github';
+import { MAX_BODY_BYTES, formatSseEvent, getClientIp } from '@/lib/http';
 import { ipRateLimiter } from '@/lib/rateLimit';
 import {
   AnalyzeRequestSchema,
@@ -15,23 +24,19 @@ import {
 import { computeReportScores, sortFindings } from '@/lib/scoring';
 import { parseGitHubRepoUrl } from '@/lib/url';
 
+/** Run on the Node.js runtime rather than the Edge runtime, supporting long streamed analyses. */
 export const runtime = 'nodejs';
+/** Upper bound for the full run (ingest + analyzers + Gemini) on serverless platforms. */
 export const maxDuration = 60;
 
-const MAX_BODY_BYTES = 2048;
-
-function getClientIp(req: NextRequest): string {
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) {
-    return forwarded.split(',')[0]?.trim() || 'unknown';
-  }
-  return req.headers.get('x-real-ip') || 'unknown';
-}
-
-function formatSseEvent(event: string, data: unknown): string {
-  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-}
-
+/**
+ * Handles an audit request. Rejects rate-limited callers (429 with `Retry-After`) and malformed
+ * bodies (400) before opening the stream; once streaming, every failure is reported as an
+ * `error` event with HTTP 200 so the client can surface the message.
+ *
+ * @param req - JSON request body of shape `{ repoUrl: string }`.
+ * @returns An SSE response stream, or a JSON error response for pre-stream failures.
+ */
 export async function POST(req: NextRequest): Promise<Response> {
   const ip = getClientIp(req);
   const rateCheck = ipRateLimiter.check(ip);
@@ -120,6 +125,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         const cacheKey = `${ingested.meta.owner}/${ingested.meta.name}@${ingested.meta.sha}`;
         const cached = reportCache.get(cacheKey);
         if (cached) {
+          // Cache hits still get a fresh `analyzedAt` so history entries sort to the top.
           const refreshedReport = ReportSchema.parse({
             ...cached,
             analyzedAt: new Date().toISOString(),
@@ -222,6 +228,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           err instanceof PreFlightError
             ? err.message
             : 'An unexpected error occurred during analysis.';
+        // Stream-level failures use an `error` event because headers are already sent.
         controller.enqueue(encoder.encode(formatSseEvent('error', { code, message })));
       } finally {
         controller.close();

@@ -65,16 +65,17 @@ describe('ingestGitHubRepo', () => {
   it('throws PRIVATE_REPO when repository is private', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        new Response(
-          JSON.stringify({
-            default_branch: 'main',
-            size: 10,
-            private: true,
-            language: 'TypeScript',
-          }),
-          { status: 200 },
-        ),
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              default_branch: 'main',
+              size: 10,
+              private: true,
+              language: 'TypeScript',
+            }),
+            { status: 200 },
+          ),
       ),
     );
     await expect(ingestGitHubRepo('acme', 'secret')).rejects.toBeInstanceOf(PreFlightError);

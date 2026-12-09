@@ -1,16 +1,28 @@
 'use client';
 
+/**
+ * Clipboard button with a transient "copied" state. Falls back to a hidden textarea +
+ * `execCommand` when the async Clipboard API is unavailable.
+ */
+
 import { useState } from 'react';
 import { CopyIcon } from './Icons';
 
 interface CopyButtonProps {
+  /** Payload written to the clipboard. */
   text: string;
   label: string;
+  /** Text shown for two seconds after a successful copy. */
   copiedLabel?: string;
   variant?: 'secondary' | 'primary';
   className?: string;
 }
 
+/**
+ * Renders a copy action and announces the result to screen readers via a polite live region.
+ *
+ * @param props - Button content, labels, and visual variant.
+ */
 export function CopyButton({
   text,
   label,

@@ -72,9 +72,7 @@ const SAMPLE_REPORT: Report = {
     },
   ],
   findings: SAMPLE_FINDINGS,
-  readiness: [
-    { key: 'public', label: 'Public repository', passed: true, detail: 'Public' },
-  ],
+  readiness: [{ key: 'public', label: 'Public repository', passed: true, detail: 'Public' }],
   suggestedTests: [
     {
       file: 'src/a.ts',
@@ -115,12 +113,7 @@ describe('UI components and accessibility', () => {
 
   it('supports keyboard arrow navigation on ReportView tabs', () => {
     render(
-      <ReportView
-        report={SAMPLE_REPORT}
-        history={[]}
-        onReanalyze={vi.fn()}
-        onReset={vi.fn()}
-      />,
+      <ReportView report={SAMPLE_REPORT} history={[]} onReanalyze={vi.fn()} onReset={vi.fn()} />,
     );
     const overviewTab = screen.getByRole('tab', { name: 'Overview' });
     overviewTab.focus();
@@ -156,12 +149,7 @@ describe('UI components and accessibility', () => {
 
   it('has zero axe accessibility violations on ReportView', async () => {
     const { container } = render(
-      <ReportView
-        report={SAMPLE_REPORT}
-        history={[]}
-        onReanalyze={vi.fn()}
-        onReset={vi.fn()}
-      />,
+      <ReportView report={SAMPLE_REPORT} history={[]} onReanalyze={vi.fn()} onReset={vi.fn()} />,
     );
     const results = await axe(container);
     expect(results.violations).toEqual([]);

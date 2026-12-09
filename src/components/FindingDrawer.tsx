@@ -1,5 +1,10 @@
 'use client';
 
+/**
+ * Right-side modal drawer showing a single finding: severity, location, explanation, evidence,
+ * fix hint, and a copy button for the generated fix prompt. Traps focus while open.
+ */
+
 import { useEffect, useRef } from 'react';
 import { DIMENSION_LABELS } from '@/lib/prompts';
 import type { Finding } from '@/lib/schemas';
@@ -8,10 +13,18 @@ import { XIcon } from './Icons';
 import { SeverityBadge } from './SeverityBadge';
 
 interface FindingDrawerProps {
+  /** Finding to display; `null` keeps the drawer closed. */
   finding: Finding | null;
   onClose: () => void;
 }
 
+/**
+ * Modal dialog for finding details. While open it focuses the close button, closes on Escape,
+ * wraps Tab/Shift+Tab within the dialog, and restores focus to the previously active element.
+ * Clicking the backdrop closes the drawer; clicks inside do not.
+ *
+ * @param props - Active finding and close handler.
+ */
 export function FindingDrawer({ finding, onClose }: FindingDrawerProps) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -72,9 +85,7 @@ export function FindingDrawer({ finding, onClose }: FindingDrawerProps) {
         <header className="flex items-center justify-between gap-4 px-6 py-4 border-b border-border">
           <div className="flex items-center gap-3">
             <SeverityBadge severity={finding.severity} />
-            <span className="text-[13px] text-muted">
-              {DIMENSION_LABELS[finding.dimension]}
-            </span>
+            <span className="text-[13px] text-muted">{DIMENSION_LABELS[finding.dimension]}</span>
           </div>
           <button
             ref={closeButtonRef}

@@ -1,5 +1,10 @@
 'use client';
 
+/**
+ * Live progress panel shown while an analysis runs: percentage, a four-step checklist driven by
+ * the latest SSE progress event, the current step's message, and a cancel action.
+ */
+
 import type { ProgressEventPayload, ProgressStep } from '@/lib/schemas';
 import { CheckIcon } from './Icons';
 
@@ -12,10 +17,18 @@ const STEPS: Array<{ key: ProgressStep; label: string }> = [
 
 interface ProgressStepsProps {
   repoUrl: string;
+  /** Latest progress event; the `done` step marks every row complete. */
   progress: ProgressEventPayload;
+  /** Aborts the underlying request. */
   onCancel: () => void;
 }
 
+/**
+ * Renders the audit progress. Steps before the active one are checked, the active one shows the
+ * message in a polite live region, and later steps stay pending.
+ *
+ * @param props - Repository label, latest progress event, and cancel handler.
+ */
 export function ProgressSteps({ repoUrl, progress, onCancel }: ProgressStepsProps) {
   const activeIdx = STEPS.findIndex((s) => s.key === progress.step);
 
@@ -60,11 +73,7 @@ export function ProgressSteps({ repoUrl, progress, onCancel }: ProgressStepsProp
                 )}
 
                 <div className="flex-1 flex flex-col gap-2 pt-0.5">
-                  <span
-                    className={`text-sm font-medium ${
-                      isCurrent ? 'text-fg' : 'text-muted'
-                    }`}
-                  >
+                  <span className={`text-sm font-medium ${isCurrent ? 'text-fg' : 'text-muted'}`}>
                     {step.label}
                   </span>
                   {isCurrent && (

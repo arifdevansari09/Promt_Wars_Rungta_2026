@@ -1,8 +1,26 @@
+/**
+ * Accessibility (a11y) static analyzer.
+ *
+ * Scans UI markup for common WCAG failures such as missing alt text, labels, landmarks and
+ * focus styles. Repositories without UI files produce no findings so the accessibility
+ * dimension can be marked not applicable.
+ */
 import type { Finding, RepoFile, RepoMeta } from '../schemas';
 import { createFinding, getLineNumber, isTestFilePath } from './helpers';
 
+/** Extensions treated as UI markup for the accessibility checks. */
 const UI_EXT_RE = /\.(html|htm|jsx|tsx|vue|svelte)$/i;
 
+/**
+ * Reports whether the repository ships any UI markup.
+ *
+ * Checks both the git tree (so skipped or oversized UI files still count) and the files
+ * whose contents were downloaded.
+ *
+ * @param meta Repository metadata including the full file tree.
+ * @param files Downloaded files with contents.
+ * @returns `true` when at least one path matches {@link UI_EXT_RE}.
+ */
 export function hasUiFiles(meta: RepoMeta, files: RepoFile[]): boolean {
   return (
     meta.tree.some((e) => e.type === 'blob' && UI_EXT_RE.test(e.path)) ||
@@ -10,6 +28,16 @@ export function hasUiFiles(meta: RepoMeta, files: RepoFile[]): boolean {
   );
 }
 
+/**
+ * Runs accessibility rules AX001-AX008 over the downloaded UI and CSS files.
+ *
+ * Test files are excluded from markup checks. Violations that cannot be attributed to a
+ * single file (no `<main>` landmark) are reported repo-wide with a `null` location.
+ *
+ * @param files Downloaded files with contents.
+ * @param meta Repository metadata used for UI detection and the reported repo name.
+ * @returns One finding per violation; empty when the repository has no UI markup.
+ */
 export function analyzeA11y(files: RepoFile[], meta: RepoMeta): Finding[] {
   if (!hasUiFiles(meta, files)) return [];
 
@@ -52,7 +80,8 @@ export function analyzeA11y(files: RepoFile[], meta: RepoMeta): Finding[] {
           file: file.path,
           line: getLineNumber(file.content, match.index ?? 0),
           evidence: match[0],
-          explanation: 'Assistive technologies need lang="en" to select the correct pronunciation rules.',
+          explanation:
+            'Assistive technologies need lang="en" to select the correct pronunciation rules.',
           fixHint: 'Add lang="en" to the root <html> element.',
         }),
       );
@@ -136,6 +165,7 @@ export function analyzeA11y(files: RepoFile[], meta: RepoMeta): Finding[] {
 
   for (const cssFile of files.filter((f) => f.path.endsWith('.css'))) {
     const outlineMatch = /outline\s*:\s*(?:none|0)\b/i.exec(cssFile.content);
+    // Only flag removed focus rings when no :focus-visible replacement exists in the file.
     if (outlineMatch && !/:focus-visible/.test(cssFile.content)) {
       findings.push(
         createFinding({

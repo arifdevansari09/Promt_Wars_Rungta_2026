@@ -1,10 +1,21 @@
+/**
+ * Table of previous analyses with overall score, grade, date, and a re-analyze action.
+ * Renders nothing when there is no history, so callers can place it unconditionally.
+ */
+
 import type { HistoryEntry } from '@/lib/schemas';
 
 interface HistoryListProps {
   entries: HistoryEntry[];
+  /** Receives a reconstructed GitHub URL for the clicked entry. */
   onSelectRepo: (repoUrl: string) => void;
 }
 
+/**
+ * Renders the recent analyses table, newest first as provided by the caller.
+ *
+ * @param props - History entries and the re-analyze callback.
+ */
 export function HistoryList({ entries, onSelectRepo }: HistoryListProps) {
   if (entries.length === 0) return null;
 

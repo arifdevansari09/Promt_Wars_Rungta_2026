@@ -1,15 +1,36 @@
+/**
+ * Code quality (structure) analyzer.
+ *
+ * Looks for maintainability smells that are cheap to detect textually: missing `.gitignore`
+ * or lint config, oversized files and functions, placeholder naming, commented-out code and
+ * leftover debug prints. All checks are heuristic and target source extensions only.
+ */
 import type { Finding, RepoFile, RepoMeta } from '../schemas';
 import { createFinding, getLineNumber, isTestFilePath } from './helpers';
 
+/** Extensions analyzed for size, naming and debug-statement rules. */
 const CODE_EXT_RE = /\.(ts|tsx|js|jsx|py)$/i;
+/** Recognised linter/formatter config basenames (ESLint, Prettier, Ruff, pyproject). */
 const LINT_CONFIG_RE =
   /(^\.eslintrc|^eslint\.config\.|^\.prettierrc|^prettier\.config\.|^ruff\.toml$|^pyproject\.toml$)/i;
+/** Placeholder identifiers (`a1`, `tmp1`, `data2`, ...) that signal low-quality naming. */
 const SHORT_ID_RE = /\b(?:const|let|var)\s+(a1|b1|x1|y1|tmp\d*|foo\d*|bar\d*|data\d*)\b/g;
 
+/**
+ * Finds functions longer than 60 lines.
+ *
+ * Python functions are delimited by indentation, JavaScript/TypeScript functions by brace
+ * depth. This is a line-based approximation: it has no parser, so it can miss or merge
+ * functions in unusual formatting.
+ *
+ * @param content Full text of a source file.
+ * @returns Name, start line (1-based) and line span of each long function.
+ */
 function findLongFunctions(content: string): Array<{ name: string; line: number; length: number }> {
   const lines = content.split('\n');
   const results: Array<{ name: string; line: number; length: number }> = [];
-  const fnStartRe = /(?:function\s+(\w+)|(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?\([^)]*\)\s*=>|def\s+(\w+)\s*\()/;
+  const fnStartRe =
+    /(?:function\s+(\w+)|(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?\([^)]*\)\s*=>|def\s+(\w+)\s*\()/;
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i] ?? '';
@@ -48,6 +69,16 @@ function findLongFunctions(content: string): Array<{ name: string; line: number;
   return results;
 }
 
+/**
+ * Emits code quality findings CQ001-CQ007.
+ *
+ * File-level rules skip tests. Variable-naming requires at least two placeholder hits in a
+ * file before reporting, to avoid flagging a single legitimate `x1` coordinate.
+ *
+ * @param files Downloaded files with contents.
+ * @param meta Repository metadata; its tree decides `.gitignore`/lint config presence.
+ * @returns Findings tagged with the `codeQuality` dimension.
+ */
 export function analyzeStructure(files: RepoFile[], meta: RepoMeta): Finding[] {
   const findings: Finding[] = [];
   const repoFullName = `${meta.owner}/${meta.name}`;
@@ -124,7 +155,8 @@ export function analyzeStructure(files: RepoFile[], meta: RepoMeta): Finding[] {
           line: fn.line,
           evidence: `Function ${fn.name} spans ${fn.length} lines (> 60)`,
           explanation: 'Long functions mix responsibilities and are harder to unit-test.',
-          fixHint: 'Extract cohesive helper functions so each function has a single responsibility.',
+          fixHint:
+            'Extract cohesive helper functions so each function has a single responsibility.',
         }),
       );
     }
@@ -151,10 +183,12 @@ export function analyzeStructure(files: RepoFile[], meta: RepoMeta): Finding[] {
     let commentStartLine = 1;
     for (let i = 0; i < lines.length; i += 1) {
       const trimmed = (lines[i] ?? '').trim();
+      // A comment counts as commented-out code only when it contains code punctuation.
       if (trimmed.startsWith('//') && /[;{}()=]/.test(trimmed)) {
         if (consecutiveCommentLines === 0) commentStartLine = i + 1;
         consecutiveCommentLines += 1;
       } else {
+        // Five or more consecutive commented code lines are treated as one dead block.
         if (consecutiveCommentLines >= 5) {
           findings.push(
             createFinding({
@@ -166,7 +200,8 @@ export function analyzeStructure(files: RepoFile[], meta: RepoMeta): Finding[] {
               file: file.path,
               line: commentStartLine,
               evidence: `${consecutiveCommentLines} consecutive commented code lines`,
-              explanation: 'Dead commented code adds noise; git history preserves old implementations.',
+              explanation:
+                'Dead commented code adds noise; git history preserves old implementations.',
               fixHint: 'Delete the commented-out code block.',
             }),
           );

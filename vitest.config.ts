@@ -9,6 +9,18 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     globals: true,
     include: ['tests/**/*.test.{ts,tsx}'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'lcov'],
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/app/layout.tsx'],
+      thresholds: {
+        statements: 88,
+        branches: 78,
+        functions: 80,
+        lines: 88,
+      },
+    },
   },
   resolve: {
     alias: {

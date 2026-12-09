@@ -1,11 +1,21 @@
+/**
+ * GitHub ingestion layer.
+ *
+ * Resolves a repository to metadata plus a sampled set of file contents: repo info, branch
+ * list, recursive tree, then raw file downloads. All responses are validated with Zod and
+ * failures are raised as {@link PreFlightError} so the API route can map them to statuses.
+ */
 import { z } from 'zod';
 import { PreFlightError } from './errors';
 import type { RepoFile, RepoMeta, RepoTreeEntry } from './schemas';
 import { MAX_AI_FILE_CHARS, selectRepoFiles } from './select';
 
+/** Per-request timeout; keeps a slow GitHub response from hanging the analysis. */
 const REQUEST_TIMEOUT_MS = 8000;
+/** Parallel raw downloads; small enough to stay well inside GitHub's unauthenticated limits. */
 const DOWNLOAD_CONCURRENCY = 6;
 
+/** Subset of `GET /repos/{owner}/{repo}` used by ingestion. */
 const GitHubRepoSchema = z.object({
   default_branch: z.string().min(1),
   size: z.number().nonnegative(),
@@ -13,8 +23,10 @@ const GitHubRepoSchema = z.object({
   language: z.string().nullable(),
 });
 
+/** Branch list; the length drives the single-branch readiness rule. */
 const GitHubBranchesSchema = z.array(z.object({ name: z.string() }));
 
+/** Recursive git tree; `truncated` flags a partial listing for very large repositories. */
 const GitHubTreeSchema = z.object({
   sha: z.string().min(1),
   truncated: z.boolean().optional(),
@@ -27,6 +39,7 @@ const GitHubTreeSchema = z.object({
   ),
 });
 
+/** Builds GitHub API headers, adding a bearer token when `GITHUB_TOKEN` is configured. */
 function buildGitHubHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
@@ -39,6 +52,12 @@ function buildGitHubHeaders(): Record<string, string> {
   return headers;
 }
 
+/**
+ * `fetch` with a hard timeout, translating transport failures into {@link PreFlightError}.
+ *
+ * Timeouts are reported as a retryable GitHub error (503) rather than an internal error, so
+ * callers and users are nudged to retry.
+ */
 async function fetchWithTimeout(url: string, headers?: Record<string, string>): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -54,6 +73,15 @@ async function fetchWithTimeout(url: string, headers?: Record<string, string>): 
   }
 }
 
+/**
+ * Percent-encodes each path segment and rejects `.`/`..` segments.
+ *
+ * Encoding per segment (not the whole path) preserves slashes while neutralising characters
+ * that could alter the raw.githubusercontent.com URL.
+ *
+ * @param filePath Repository-relative path or branch name.
+ * @returns URL-safe path with `/` separators.
+ */
 function encodeRepoPath(filePath: string): string {
   const segments = filePath.split('/');
   for (const seg of segments) {
@@ -64,6 +92,16 @@ function encodeRepoPath(filePath: string): string {
   return segments.map((seg) => encodeURIComponent(seg)).join('/');
 }
 
+/**
+ * Fetches a GitHub API URL and validates the JSON payload against a Zod schema.
+ *
+ * 404 maps to `REPO_NOT_FOUND`, 403/429 to `GITHUB_RATE_LIMIT` (503), other non-OK
+ * responses and schema mismatches to `INTERNAL`.
+ *
+ * @param url Absolute GitHub API URL.
+ * @param schema Schema describing the expected response.
+ * @returns Parsed, typed payload.
+ */
 async function fetchGitHubJson<T>(url: string, schema: z.ZodType<T>): Promise<T> {
   const res = await fetchWithTimeout(url, buildGitHubHeaders());
   if (res.status === 404) {
@@ -87,6 +125,19 @@ async function fetchGitHubJson<T>(url: string, schema: z.ZodType<T>): Promise<T>
   return parsed.data;
 }
 
+/**
+ * Downloads raw file contents with a bounded worker pool.
+ *
+ * Workers share a cursor over `entries` instead of partitioning the list, which keeps load
+ * balanced. Individual failures are skipped so one bad file cannot abort the analysis, and
+ * contents are clipped to {@link MAX_AI_FILE_CHARS} with `truncated` set.
+ *
+ * @param owner Repository owner.
+ * @param name Repository name.
+ * @param branch Branch or ref to read from.
+ * @param entries Tree entries selected for download.
+ * @returns Downloaded files (possibly fewer than requested).
+ */
 async function downloadRawFiles(
   owner: string,
   name: string,
@@ -133,6 +184,7 @@ async function downloadRawFiles(
   return results;
 }
 
+/** Result of ingesting a repository: metadata, downloaded files and sampling warnings. */
 export interface IngestedRepo {
   meta: RepoMeta;
   files: RepoFile[];
@@ -140,6 +192,18 @@ export interface IngestedRepo {
   warnings: string[];
 }
 
+/**
+ * Ingests a public GitHub repository for analysis.
+ *
+ * Private repositories are rejected with `PRIVATE_REPO`. `meta.sizeKb` is GitHub's size
+ * value (already in KB). Oversized repositories and truncated trees still succeed, with a
+ * warning so the report can explain why analysis was partial.
+ *
+ * @param owner Repository owner.
+ * @param name Repository name.
+ * @param requestedBranch Optional branch override; defaults to the repository default branch.
+ * @returns Repository metadata, sampled files, skipped file count and warnings.
+ */
 export async function ingestGitHubRepo(
   owner: string,
   name: string,
@@ -170,6 +234,7 @@ export async function ingestGitHubRepo(
     GitHubTreeSchema,
   );
 
+  // GitHub reports size in KB; above 50 MB the tree is too large to scan fully.
   const hasOversizedRepo = repoInfo.size > 50 * 1024;
   if (hasOversizedRepo) {
     warnings.push('Repository exceeds 50 MB; only sampled top-priority files were analyzed.');
@@ -179,8 +244,9 @@ export async function ingestGitHubRepo(
   }
 
   const tree: RepoTreeEntry[] = treeData.tree
-    .filter((item): item is { path: string; type: 'blob' | 'tree'; size?: number } =>
-      item.type === 'blob' || item.type === 'tree',
+    .filter(
+      (item): item is { path: string; type: 'blob' | 'tree'; size?: number } =>
+        item.type === 'blob' || item.type === 'tree',
     )
     .map((item) => ({
       path: item.path,
