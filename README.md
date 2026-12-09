@@ -49,6 +49,16 @@ Next.js Route Handler (Node.js)
    npm run dev
    ```
 
+## Deployment
+
+Ships as a single Next.js app — the UI and the `POST /api/analyze` endpoint deploy together (Vercel turns the route into a Node.js serverless function).
+
+1. Import this repository at `vercel.com/new` (framework auto-detects as Next.js; keep the default root directory).
+2. Add the variables from `.env.example` under **Project → Settings → Environment Variables** for Production and Preview.
+3. Deploy, then verify by analyzing a public repository.
+
+The analyze route declares `runtime = 'nodejs'` and `maxDuration = 60`; the free Hobby tier supports that function budget.
+
 ## Scripts
 
 - `npm run dev` — Start development server
